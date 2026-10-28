@@ -211,6 +211,12 @@ tempCodeRunnerFile.py
 # PyPI configuration file
 .pypirc
 
+# Visual Studio
+.vs/
+x64/
+vcpkg_installed/
+*.user
+
 # Marimo
 marimo/_static/
 marimo/_lsp/
@@ -218,3 +224,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+Museum/
+# prebuilt libs for VS (overrides python lib/ rule)
+!external/lib/
