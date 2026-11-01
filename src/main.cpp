@@ -12,6 +12,8 @@
 
 #include "Config.h"
 #include "ArcballCamera.h"
+#include "ShaderProgram.h"
+#include "Scene.h"
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, int mods);
@@ -19,14 +21,23 @@ void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
 void cursor_pos_callback(GLFWwindow *window, double xpos, double ypos);
 
 // Camera object for viewing and arcball control
+// ponytail: FirstPersonCamera 나오기 전까지 임시로 arcball로 씬 관람
 ArcballCamera camera;
+ShaderProgram shader;
+Scene scene;
 
 bool init()
 {
-    // TODO: shader.initShader("shaders/phong.vert", "shaders/phong.frag"); (ShaderProgram 작성 후)
+    if (!shader.initShader("shaders/phong.vert", "shaders/phong.frag"))
+        return false;
+    if (!scene.init())
+        return false;
+
     camera = ArcballCamera();
     camera.aspect = (GLfloat)SCR_WIDTH / (GLfloat)SCR_HEIGHT;
-    camera.camDist = 3.0f;
+    camera.atPoint = glm::vec3(0.0f, 1.0f, -4.0f); // 동물 줄 중앙
+    camera.camDist = 4.0f;
+    camera.zFar = 100.0f; // 바닥 40x40이 잘리지 않게
 
     glEnable(GL_DEPTH_TEST);
     glClearColor(0.5f, 0.7f, 0.9f, 1.0f);
@@ -35,7 +46,13 @@ bool init()
 
 void display()
 {
-    // TODO: Scene::draw(shader) 연결
+    glm::mat4 view = camera.getViewMatrix();
+
+    shader.use();
+    shader.setViewMat(view);
+    shader.setProjMat(camera.getProjMatrix());
+    shader.setVec3("viewPos", glm::vec3(glm::inverse(view)[3]));
+    scene.draw(shader);
 }
 
 int main(int argc, char **argv)
