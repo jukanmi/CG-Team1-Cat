@@ -5,4 +5,42 @@
 // - position, yaw, pitch, 이동 속도, 마우스 감도
 // - getViewMatrix() / getProjMatrix(): ArcballCamera와 같은 형태
 // - processKeyboard(dir, dt), processMouse(dx, dy)
+// -> 현수: 키보드콜백에 이동 넣으면 부자연스러워서 매프레임 processKeyboard 호출하는걸로 바꿈.
+// -> 현수: 그래서 프로세스키보드는 키보드콜백에서 dir 계산 후 넘겨받는게 아니라 함수 내에서 dir 계산함.
+// -> 현수: processKeyboard(window, dt)로 메인에서 윈도우랑 dt 넘겨줌.
+// -> 현수: 마우스도 마찬가지일듯?
 // - 이동 시 BVH로 충돌 검사 (벽/전시대 통과 방지)
+
+#include <glad/glad.h>
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <GLFW/glfw3.h>
+
+// Camera-related parameters
+class FirstPersonCamera
+{
+public:
+    // Projection transformation parameters
+    GLfloat zNear = 0.1f, zFar = 10.0f;
+    GLfloat fovy = 45.0f; // field-of-view in y direction angle (in degrees)
+    GLfloat aspect = 1.0f; // viewport aspect ratio
+
+    void processKeyboard(GLFWwindow* window, GLfloat dt);
+    void processMouse(GLFWwindow* window, double prevXPos, double prevYPos);
+    glm::mat4 getViewMatrix() const;
+    glm::mat4 getProjMatrix() const;
+
+private:
+    // 카메라 위치, 이동속도
+    glm::vec3 position = glm::vec3(0.0f, 1.5f, 0.0f);
+    GLfloat moveSpeed = 5.0f;
+
+    // 카메라 회전 좌우, 위아래, 바라보는 방향, 마우스 감도
+    GLfloat yaw = -90.0f;
+    GLfloat pitch = 0.0f;
+    glm::vec3 front = glm::vec3(0.0f, 0.0f, -1.0f);
+    GLfloat mouseSensitivity = 0.1f;
+
+    void move(glm::vec3 moveDir, GLfloat dt);
+    void look();
+};

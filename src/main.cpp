@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "Config.h"
-#include "ArcballCamera.h"
+#include "FirstPersonCamera.h"
 #include "ShaderProgram.h"
 #include "Scene.h"
 
@@ -20,11 +20,19 @@ void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, in
 void mouse_button_callback(GLFWwindow *window, int button, int action, int mods);
 void cursor_pos_callback(GLFWwindow *window, double xpos, double ypos);
 
-// Camera object for viewing and arcball control
-// ponytail: FirstPersonCamera 나오기 전까지 임시로 arcball로 씬 관람
-ArcballCamera camera;
+// Camera object for viewing
+// 현수: FirstPersonCamera 도입
+FirstPersonCamera camera;
 ShaderProgram shader;
 Scene scene;
+
+// dt 계산용
+GLfloat dt = 0.0f;
+GLfloat prevFrame = 0.0f;
+
+// 마우스 지난 커서 위치
+double prevXPos;
+double prevYPos;
 
 bool init()
 {
@@ -33,10 +41,8 @@ bool init()
     if (!scene.init())
         return false;
 
-    camera = ArcballCamera();
+    camera = FirstPersonCamera();
     camera.aspect = (GLfloat)SCR_WIDTH / (GLfloat)SCR_HEIGHT;
-    camera.atPoint = glm::vec3(0.0f, 1.0f, -4.0f); // 동물 줄 중앙
-    camera.camDist = 4.0f;
     camera.zFar = 100.0f; // 바닥 40x40이 잘리지 않게
 
     glEnable(GL_DEPTH_TEST);
@@ -86,8 +92,32 @@ int main(int argc, char **argv)
         return -1;
     }
 
+    // 루프 시작 전 prevFrame 값 세팅
+    prevFrame = static_cast<GLfloat>(glfwGetTime());
+
+    // 루프 시작 전 마우스 커서 잠그기
+    // 키보드 콜백에 잠금 해제 넣기 나중에 동물 클릭 같은거 해야됨
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+
+    // 루프 시작 전 마우스 커서 위치 세팅
+    glfwGetCursorPos(window, &prevXPos, &prevYPos);
+
     while (!glfwWindowShouldClose(window)) {
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        // 매 프레임 dt 구하기
+        GLfloat curFrame = static_cast<GLfloat>(glfwGetTime());
+        dt = curFrame - prevFrame;
+        prevFrame = curFrame;
+
+        // 카메라 키보드 입력 처리
+        camera.processKeyboard(window, dt);
+
+        // 카메라 마우스 입력 처리
+        camera.processMouse(window, prevXPos, prevYPos);
+
+        // 커서 위치 갱신
+        glfwGetCursorPos(window, &prevXPos, &prevYPos);
 
         display();
 
@@ -119,12 +149,12 @@ void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
     glfwGetCursorPos(window, &xpos, &ypos);
 
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
-        if (action == GLFW_PRESS) camera.startDrag((float)xpos, (float)ypos, SCR_WIDTH, SCR_HEIGHT);
-        else if (action == GLFW_RELEASE) camera.endDrag();
+        //if (action == GLFW_PRESS) camera.startDrag((float)xpos, (float)ypos, SCR_WIDTH, SCR_HEIGHT);
+        //else if (action == GLFW_RELEASE) camera.endDrag();
     }
 }
 
 void cursor_pos_callback(GLFWwindow *window, double xpos, double ypos)
 {
-    camera.drag((float)xpos, (float)ypos, SCR_WIDTH, SCR_HEIGHT);
+    //camera.drag((float)xpos, (float)ypos, SCR_WIDTH, SCR_HEIGHT);
 }
