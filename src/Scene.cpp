@@ -15,6 +15,10 @@ static const float ROW_Z = -4.0f;         // 전시대 줄의 z 위치
 struct AnimalEntry { const char* path; const char* name; const char* info; };
 static const AnimalEntry ANIMAL_LIST[] = {
 	{ "assets/models/Pig.obj", "Pig", "Domestic pig." },
+	{ "assets/models/Cow.obj", "Cow", "Domestic cow." },
+	{ "assets/models/Horse.obj", "Horse", "Domestic horse." },
+	{ "assets/models/Llama.obj", "Llama", "Domestic llama." },
+	{ "assets/models/Sheep.obj", "Sheep", "Domestic sheep." },
 };
 
 bool Scene::init()
