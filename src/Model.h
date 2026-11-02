@@ -34,3 +34,11 @@ public:
 	Model() : transform(1.0f) {} // Default constructor
 	Model(const std::string& path) : transform(1.0f) { load(path); } // Load on construction
 };
+
+struct Animal
+{
+	Model model;          // model.transform = 동물 배치 (Arcball이 회전·확대 시 수정)
+	glm::vec3 position;   // 전시대 위치 (바닥 기준). 동물이 회전해도 전시대는 고정
+	std::string name;     // UI 표시용
+	std::string info;     // UI 표시용 설명
+};

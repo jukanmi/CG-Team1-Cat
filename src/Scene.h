@@ -13,14 +13,6 @@
 // - Scene::draw(ShaderProgram&): 조명 uniform 설정 후 모든 오브젝트 렌더
 // - 선택된 동물 인덱스 보관 (Picking 결과), 하이라이트 표시
 
-struct Animal
-{
-	Model model;          // model.transform = 동물 배치 (Arcball이 회전·확대 시 수정)
-	glm::vec3 position;   // 전시대 위치 (바닥 기준). 동물이 회전해도 전시대는 고정
-	std::string name;     // UI 표시용
-	std::string info;     // UI 표시용 설명
-};
-
 struct DirLight
 {
 	glm::vec3 dir = glm::vec3(-0.5f, -1.0f, -0.3f); // 빛이 향하는 방향 (셰이더에서 normalize)

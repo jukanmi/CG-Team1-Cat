@@ -3,3 +3,8 @@
 #include "Picking.h"
 
 // Picking.h 선언의 구현
+
+int pickAnimal(const glm::vec2& mousePos, const glm::ivec2& screenSize, const glm::mat4& view, const glm::mat4& proj, const std::vector<Animal>& animals)
+{
+	return -1; // TODO: 구현 필요 충돌시 animals의 인덱스 반환, 없으면 -1 반환
+}

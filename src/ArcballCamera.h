@@ -2,37 +2,34 @@
 
 // [역할] ArcballCamera: 선택한 동물을 마우스 드래그로 회전·확대해 보는 시점을 제공한다
 
-#include <glad/glad.h>
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <Model.h>
 
 // Camera-related parameters + arcball control
 class ArcballCamera
 {
-public:
-    // Projection transformation parameters
-    GLfloat zNear = 0.1f, zFar = 10.0f;
-    GLfloat fovy = 45.0f; // field-of-view in y direction angle (in degrees)
-    GLfloat aspect = 1.0f; // viewport aspect ratio
-
-    /* Camera information. */
-    glm::vec3 atPoint = glm::vec3(0.0f, 0.0f, 0.0f);
-    float camDist = 2.0f;
+private:
     glm::quat camQuat = glm::quat(1, 0, 0, 0);
 
     /* Arcball state. */
     bool dragging = false;
     glm::vec3 prevPos = glm::vec3(0.0f, 0.0f, 1.0f);
 
-    glm::mat4 getViewMatrix() const;
-    glm::mat4 getProjMatrix() const;
-
     // x, y: cursor position in pixels, width/height: window size
     void startDrag(float x, float y, int width, int height);
     void endDrag();
     void drag(float x, float y, int width, int height);
-
-private:
+   
     glm::vec3 mapToSphere(float x, float y, int width, int height) const;
+
+public:
+    // 선택한 동물 조작. 구현은 BVH/Picking 연결 후
+    // prevMouse, curMouse: 이전/현재 커서 픽셀 좌표 (드래그 한 프레임분)
+    // view: 현재 시점(1인칭) view 행렬 → 화면 기준 회전축을 월드로 변환하는 데 사용
+    void rotate(Animal& animal, const glm::vec2& prevMouse, const glm::vec2& curMouse,
+                const glm::ivec2& screenSize, const glm::mat4& view);
+    void move(Animal& animal, const glm::vec3& delta); // 월드 좌표 기준 이동
+    void zoom(Animal& animal, float delta);            // 스크롤 값만큼 확대/축소
 };
