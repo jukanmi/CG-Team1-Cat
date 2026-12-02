@@ -2,6 +2,7 @@
 
 #include <Primitives.h>
 #include <Model.h>
+#include <Grass.h> // 현수: 씬에 풀 추가
 
 #include <string>
 #include <vector>
@@ -25,6 +26,7 @@ class Scene
 {
 public:
 	TriMesh floor;
+	Grass grass; // 현수: 씬에 풀 추가
 	std::vector<Animal> animals;
 	DirLight light;
 	int selected = -1;           // 선택된 동물 인덱스 (-1 = 없음), Picking이 설정
