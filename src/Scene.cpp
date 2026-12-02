@@ -3,6 +3,7 @@
 #include "Scene.h"
 #include "ShaderProgram.h"
 
+#include <cfloat>
 #include <iostream>
 
 // 씬 배치 상수
@@ -52,6 +53,34 @@ bool Scene::init()
 	return true;
 }
 
+void Scene::computeBounds(glm::vec3& casterMin, glm::vec3& casterMax,
+                          glm::vec3& sceneMin, glm::vec3& sceneMax) const
+{
+	float h = 0.5f * FLOOR_SIZE;
+	sceneMin = glm::vec3(-h, 0.0f, -h);
+	sceneMax = glm::vec3(h, 0.0f, h);
+
+	casterMin = glm::vec3(FLT_MAX);
+	casterMax = glm::vec3(-FLT_MAX);
+	for (const Animal& a : animals) {
+		const glm::vec3& lo = a.model.bboxMin;
+		const glm::vec3& hi = a.model.bboxMax;
+		for (int i = 0; i < 8; i++) {
+			glm::vec3 c((i & 1) ? hi.x : lo.x, (i & 2) ? hi.y : lo.y, (i & 4) ? hi.z : lo.z);
+			glm::vec3 p = glm::vec3(a.model.transform * glm::vec4(c, 1.0f));
+			casterMin = glm::min(casterMin, p);
+			casterMax = glm::max(casterMax, p);
+		}
+	}
+	if (animals.empty()) {
+		casterMin = sceneMin;
+		casterMax = sceneMax;
+	}
+
+	sceneMin = glm::min(sceneMin, casterMin);
+	sceneMax = glm::max(sceneMax, casterMax);
+}
+
 // shader.use()와 view/projection 설정은 호출하는 쪽(main)에서. 섀도 패스에서 depth 셰이더로 불러도 됨
 // (depth 셰이더에 없는 uniform은 무시됨)
 void Scene::draw(const ShaderProgram& shader)
@@ -60,6 +89,7 @@ void Scene::draw(const ShaderProgram& shader)
 	shader.setVec3("lightColor", light.color);
 	shader.setFloat("lightIntensity", light.intensity);
 	shader.setInt("lightOn", light.on);
+	shader.setInt("shadowOn", light.shadow);
 	shader.setInt("highlight", 0);
 
 	floor.render(shader);

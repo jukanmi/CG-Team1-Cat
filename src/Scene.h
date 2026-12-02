@@ -19,6 +19,7 @@ struct DirLight
 	glm::vec3 color = glm::vec3(1.0f);
 	float intensity = 1.0f;
 	bool on = true;
+	bool shadow = true;
 };
 
 class Scene
@@ -30,5 +31,7 @@ public:
 	int selected = -1;           // 선택된 동물 인덱스 (-1 = 없음), Picking이 설정
 
 	bool init();                            // GL 컨텍스트 이후 호출: 바닥/전시대 생성, 동물 로드·배치
+	void computeBounds(glm::vec3& casterMin, glm::vec3& casterMax,
+	                   glm::vec3& sceneMin, glm::vec3& sceneMax) const;
 	void draw(const ShaderProgram& shader); // 조명 uniform 설정 후 바닥·전시대·동물 렌더 (선택 동물은 highlight)
 };
