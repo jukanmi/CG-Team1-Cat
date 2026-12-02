@@ -5,6 +5,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <memory>
 #include <Model.h>
 
 // Camera-related parameters + arcball control
@@ -24,7 +25,13 @@ private:
    
     glm::vec3 mapToSphere(float x, float y, int width, int height) const;
 
+    // animal.model.transform을 바꾼 뒤 호출: TransformNode 갱신 + 루트 refit (피킹이 새 위치를 따라가게)
+    void syncBVH(Animal& animal);
+
 public:
+    // Scene::init() 뒤에 scene.bvhRoot를 넣어 줄 것. nullptr이면 refit 생략
+    std::shared_ptr<bvh::BvhNode> bvhRoot;
+
     // 선택한 동물 조작. 구현은 BVH/Picking 연결 후
     // prevMouse, curMouse: 이전/현재 커서 픽셀 좌표 (드래그 한 프레임분)
     // view: 현재 시점(1인칭) view 행렬 → 화면 기준 회전축을 월드로 변환하는 데 사용

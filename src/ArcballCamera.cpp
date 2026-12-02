@@ -3,6 +3,7 @@
 #include "ArcballCamera.h"
 
 #include <cmath>
+#include <glm/gtc/type_ptr.hpp>
 
 void ArcballCamera::startDrag(float x, float y, int width, int height)
 {
@@ -42,6 +43,14 @@ glm::vec3 ArcballCamera::mapToSphere(float x, float y, int width, int height) co
     return glm::normalize(glm::vec3(nx, ny, 0.0f));
 }
 
+void ArcballCamera::syncBVH(Animal& animal)
+{
+    if (animal.node)
+        animal.node->setTransform(animal.model.transform);
+    if (bvhRoot)
+        bvhRoot->refit();
+}
+
 // transform = T(position) * R * S 구조라고 가정. 회전·확대는 position(동물 발밑)을 중심으로
 static glm::mat4 aroundPivot(const glm::vec3& pivot, const glm::mat4& m)
 {
@@ -61,12 +70,14 @@ void ArcballCamera::rotate(Animal& animal, const glm::vec2& prevMouse, const glm
     glm::quat q = glm::normalize(glm::quat(glm::dot(p0, p1), axis.x, axis.y, axis.z));
 
     animal.model.transform = aroundPivot(animal.position, glm::mat4_cast(q)) * animal.model.transform;
+    syncBVH(animal);
 }
 
 void ArcballCamera::move(Animal& animal, const glm::vec3& delta)
 {
     animal.position += delta;
     animal.model.transform = glm::translate(glm::mat4(1.0f), delta) * animal.model.transform;
+    syncBVH(animal);
 }
 
 void ArcballCamera::zoom(Animal& animal, float delta)
@@ -79,4 +90,5 @@ void ArcballCamera::zoom(Animal& animal, float delta)
 
     glm::mat4 s = glm::scale(glm::mat4(1.0f), glm::vec3(next / cur));
     animal.model.transform = aroundPivot(animal.position, s) * animal.model.transform;
+    syncBVH(animal);
 }
