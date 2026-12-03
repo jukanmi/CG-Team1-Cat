@@ -1,9 +1,24 @@
 #pragma once
 
 // [역할] UI: ImGui 패널로 조명·렌더 모드·선택한 동물 정보를 조작/표시한다
-// ImGui 패널
-// - 초기화/종료: ImGui_ImplGlfw_InitForOpenGL, ImGui_ImplOpenGL3_Init("#version 330")
-// - 조명 on/off, 색상, 세기 조절
-// - Solid / Wireframe 전환 (glPolygonMode)
-// - 선택한 동물 정보 표시 (이름, 설명)
-// - ImGui가 마우스를 쓰는 중이면(io.WantCaptureMouse) 카메라/피킹 입력 무시
+// - UI::init(window) / shutdown(): ImGui 초기화·종료 (init은 콜백 등록 뒤에 호출, 기존 콜백은 ImGui가 체이닝)
+// - UI::beginFrame() → UI::drawPanels(...) → UI::endFrame(): 프레임마다 호출
+// - UI::wantsMouse(): ImGui가 마우스를 쓰는 중이면 true → 카메라/피킹 입력 무시
+// - 선택한 동물: 이동(position) / 회전(도) 슬라이더. 조명·Wireframe 패널은 C가 drawPanels에 추가
+
+#include <glad/glad.h>
+#include <GLFW/glfw3.h>
+
+#include "ArcballCamera.h"
+#include "Scene.h"
+
+namespace UI {
+
+bool init(GLFWwindow* window);
+void shutdown();
+void beginFrame();
+void drawPanels(Scene& scene, ArcballCamera& arcball);
+void endFrame();
+bool wantsMouse();
+
+} // namespace UI

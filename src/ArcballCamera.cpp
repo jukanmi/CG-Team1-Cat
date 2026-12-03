@@ -69,7 +69,12 @@ void ArcballCamera::rotate(Animal& animal, const glm::vec2& prevMouse, const glm
     axis = glm::transpose(glm::mat3(view)) * axis;
     glm::quat q = glm::normalize(glm::quat(glm::dot(p0, p1), axis.x, axis.y, axis.z));
 
-    animal.model.transform = aroundPivot(animal.position, glm::mat4_cast(q)) * animal.model.transform;
+    rotateBy(animal, q);
+}
+
+void ArcballCamera::rotateBy(Animal& animal, const glm::quat& delta)
+{
+    animal.model.transform = aroundPivot(animal.position, glm::mat4_cast(delta)) * animal.model.transform;
     syncBVH(animal);
 }
 

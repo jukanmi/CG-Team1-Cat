@@ -37,6 +37,7 @@ public:
     // view: 현재 시점(1인칭) view 행렬 → 화면 기준 회전축을 월드로 변환하는 데 사용
     void rotate(Animal& animal, const glm::vec2& prevMouse, const glm::vec2& curMouse,
                 const glm::ivec2& screenSize, const glm::mat4& view);
+    void rotateBy(Animal& animal, const glm::quat& delta); // 월드 기준 회전 (동물 발밑 중심). ImGui 슬라이더용
     void move(Animal& animal, const glm::vec3& delta); // 월드 좌표 기준 이동
     void zoom(Animal& animal, float delta);            // 스크롤 값만큼 확대/축소
 };
