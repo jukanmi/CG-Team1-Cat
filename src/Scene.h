@@ -2,6 +2,7 @@
 
 #include <Primitives.h>
 #include <Model.h>
+#include <Grass.h> // 현수: 씬에 풀 추가
 
 #include <memory>
 #include <string>
@@ -27,6 +28,7 @@ class Scene
 {
 public:
 	TriMesh floor;
+	Grass grass; // 현수: 씬에 풀 추가
 	std::vector<Animal> animals;
 	std::shared_ptr<bvh::BvhNode> bvhRoot; // 동물 TransformNode들을 묶은 트리 (id = animals 인덱스), 동물 없으면 nullptr
 	DirLight light;

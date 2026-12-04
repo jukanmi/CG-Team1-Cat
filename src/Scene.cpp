@@ -24,10 +24,17 @@ static const AnimalEntry ANIMAL_LIST[] = {
 
 bool Scene::init()
 {
-	if (!createPlaneMesh(FLOOR_SIZE, FLOOR_SIZE, floor))
+	if (!createPlaneMesh(FLOOR_SIZE, FLOOR_SIZE, floor)) // 바닥 생성
 		return false;
-	floor.segColor = glm::vec3(0.35f, 0.55f, 0.25f); // 풀밭 색
 
+	floor.segColor = glm::vec3(0.28f, 0.24f, 0.14f); // 바닥 색 >> 현수: 이제 풀밭이 아니라 바닥이라 흙 색깔로 바꿈
+
+	GrassParams p;
+	// createPlaneMesh에 쓰인 width와 depth 맞춰줘야됨
+	p.planeWidth = FLOOR_SIZE;
+	p.planeDepth = FLOOR_SIZE;
+	if (!grass.generate(p)) // 풀밭 생성
+		return false;
 
 	// 동물 로드: 실패한 모델은 경고만 하고 건너뜀 (씬 전체는 계속 뜨게)
 	animals.clear();
@@ -105,6 +112,7 @@ void Scene::draw(const ShaderProgram& shader)
 	shader.setInt("highlight", 0);
 
 	floor.render(shader);
+	grass.draw(shader); // 풀밭 그리기
 
 	for (size_t i = 0; i < animals.size(); i++) {
 		Animal& a = animals[i];
