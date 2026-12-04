@@ -3,6 +3,7 @@
 #include "Scene.h"
 #include "ShaderProgram.h"
 
+#include <cfloat>
 #include <iostream>
 
 // 씬 배치 상수
@@ -48,6 +49,18 @@ bool Scene::init()
 			* glm::scale(glm::mat4(1.0f), glm::vec3(ANIMAL_SCALE));
 	}
 
+	// 배치가 끝난 뒤 트리 구축: 동물마다 삼각형 BVH(로컬, 1번만) → TransformNode → 루트 BvhNode
+	std::vector<std::shared_ptr<bvh::Surface>> instances;
+	for (size_t i = 0; i < animals.size(); i++) {
+		Animal& a = animals[i];
+		std::shared_ptr<bvh::BvhNode> mesh = bvh::buildMeshBVH(a.model);
+		if (!mesh) continue; // 삼각형 없는 모델은 피킹 대상에서 제외
+		a.node = std::make_shared<bvh::TransformNode>(
+			mesh, a.model.transform, (int)i);
+		instances.push_back(a.node);
+	}
+	bvhRoot = bvh::BvhNode::create(instances);
+
 	std::cout << "Scene: " << animals.size() << " animals\n";
 	return true;
 }
@@ -72,4 +85,16 @@ void Scene::draw(const ShaderProgram& shader)
 		a.model.draw(shader);
 		shader.setInt("highlight", 0);
 	}
+}
+
+int Scene::pick(const glm::vec3& origin, const glm::vec3& dir) const
+{
+	if (!bvhRoot) return -1;
+
+	bvh::Ray ray{origin, dir};
+
+	bvh::HitRecord rec;
+	if (!bvhRoot->hit(ray, 0.0f, FLT_MAX, rec))
+		return -1;
+	return rec.id;
 }

@@ -30,6 +30,13 @@ public:
     glm::mat4 getViewMatrix() const;
     glm::mat4 getProjMatrix() const;
 
+    // 피킹용: 마우스 위치(창 좌표, 왼쪽 위 원점)를 월드 레이로 바꾼다
+    // - screenSize는 mousePos와 같은 좌표계 (glfwGetWindowSize)
+    // - outDir은 near→far 벡터, 정규화하지 않음 (Scene::pick에서 t 비교 기준)
+    // - 화면 크기가 0이면 false
+    bool screenToRay(const glm::vec2& mousePos, const glm::ivec2& screenSize,
+                     glm::vec3& outOrigin, glm::vec3& outDir) const;
+
 private:
     // 카메라 위치, 이동속도
     glm::vec3 position = glm::vec3(0.0f, 1.5f, 0.0f);
