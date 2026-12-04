@@ -17,6 +17,7 @@
 #include "ArcballCamera.h"
 #include "UI.h"
 #include <imgui.h>
+#include "ShadowMap.h"
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, int mods);
@@ -29,6 +30,8 @@ void setCursorFree(GLFWwindow *window, bool free);
 // 현수: FirstPersonCamera 도입
 FirstPersonCamera camera;
 ShaderProgram shader;
+ShaderProgram depthShader;
+ShadowMap shadowMap;
 Scene scene;
 ArcballCamera arcball; // 선택한 동물 이동/회전 (ImGui에서 호출)
 bool cursorFree = false; // true: 커서 해제(선택 모드), false: 1인칭 잠금
@@ -45,6 +48,10 @@ bool init()
 {
     if (!shader.initShader("shaders/phong.vert", "shaders/phong.frag"))
         return false;
+    if (!depthShader.initShader("shaders/depth.vert", "shaders/depth.frag"))
+        return false;
+    if (!shadowMap.init(2048))
+        return false;
     if (!scene.init())
         return false;
 
@@ -59,14 +66,33 @@ bool init()
     return true;
 }
 
+void renderShadowMap()
+{
+    glm::vec3 casterMin, casterMax, sceneMin, sceneMax;
+    scene.computeBounds(casterMin, casterMax, sceneMin, sceneMax);
+    shadowMap.update(scene.light.dir, casterMin, casterMax, sceneMin, sceneMax);
+
+    depthShader.use();
+    depthShader.setMat4("lightSpaceMatrix", shadowMap.lightSpaceMatrix);
+    shadowMap.beginPass();
+    scene.draw(depthShader);
+    shadowMap.endPass(SCR_WIDTH, SCR_HEIGHT);
+}
+
 void display()
 {
     glm::mat4 view = camera.getViewMatrix();
+
+    if (scene.light.on && scene.light.shadow)
+        renderShadowMap();
 
     shader.use();
     shader.setViewMat(view);
     shader.setProjMat(camera.getProjMatrix());
     shader.setVec3("viewPos", glm::vec3(glm::inverse(view)[3]));
+    shader.setMat4("lightSpaceMatrix", shadowMap.lightSpaceMatrix);
+    shadowMap.bind(1);
+    shader.setInt("shadowMap", 1);
     scene.draw(shader);
 }
 
@@ -87,6 +113,7 @@ int main(int argc, char **argv)
     }
 
     glfwMakeContextCurrent(window);
+    glfwGetFramebufferSize(window, &SCR_WIDTH, &SCR_HEIGHT);
     glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
     glfwSetKeyCallback(window, keyboard_callback);
     glfwSetMouseButtonCallback(window, mouse_button_callback);

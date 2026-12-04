@@ -1,13 +1,14 @@
 // Phong / Blinn-Phong 프래그먼트 셰이더
 // - 방향광: lightDir, lightColor, lightIntensity, lightOn
 // - 재질: useTexture ? texture(tex, uv) : segColor (Kd), 스펙큘러, shininess
-// - 섀도: shadowMap 샘플링 + bias, PCF (TODO)
+// - 섀도: shadowMap 샘플링 + bias, PCF
 // - 선택 하이라이트: highlight uniform이면 색 덧입히기
 #version 330 core
 
 in vec3 fragPos;
 in vec3 fragNormal;
 in vec2 uv;
+in vec4 fragPosLight;
 
 out vec4 fragColor;
 
@@ -21,10 +22,29 @@ uniform vec3 segColor;       // Kd
 uniform int useTexture;
 uniform sampler2D tex;
 uniform int highlight;
+uniform sampler2DShadow shadowMap;
+uniform int shadowOn;
 
 const float ambient = 0.25;
 const float specStrength = 0.3;
 const float shininess = 32.0;
+
+float computeShadow(vec3 N, vec3 L)
+{
+    vec3 p = fragPosLight.xyz / fragPosLight.w;
+    p = p * 0.5 + 0.5;
+    if (p.z > 1.0)
+        return 0.0;
+
+    float bias = max(0.0015 * (1.0 - dot(N, L)), 0.0003);
+    vec2 texel = 1.0 / vec2(textureSize(shadowMap, 0));
+
+    float lit = 0.0;
+    for (int x = -1; x <= 1; x++)
+        for (int y = -1; y <= 1; y++)
+            lit += texture(shadowMap, vec3(p.xy + vec2(x, y) * texel, p.z - bias));
+    return 1.0 - lit / 9.0;
+}
 
 void main()
 {
@@ -39,7 +59,8 @@ void main()
 
         float diff = max(dot(N, L), 0.0);
         float spec = (diff > 0.0) ? pow(max(dot(N, H), 0.0), shininess) : 0.0;
-        color += lightIntensity * lightColor * (diff * kd + specStrength * spec);
+        float shadow = (shadowOn != 0 && diff > 0.0) ? computeShadow(N, L) : 0.0;
+        color += (1.0 - shadow) * lightIntensity * lightColor * (diff * kd + specStrength * spec);
     }
 
     if (highlight != 0)
