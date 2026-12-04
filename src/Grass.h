@@ -9,7 +9,7 @@
 /*
  *GrassParams: 풀밭을 만들 때 쓸 설정값
 
- * planeWidth, planeDepth: 풀밭 가로세로 길이(= Scence.cpp의 FLOOR_SIZE 정사각형과 맞추기)
+ * planeWidth, planeDepth: 풀밭 가로세로 길이(= Scene.cpp의 FLOOR_SIZE 정사각형과 맞추기)
  * bladeCount: 풀밭의 풀잎 개수
  * bladeBaseWidth, segments: 풀잎 밑동 폭, 베지에곡선을 몇등분할지
  * minH, maxH: 풀잎 높이 범위
@@ -25,20 +25,23 @@ struct GrassParams
 	int segments = 6;
 	float minH = 0.15f;
 	float maxH = 0.4f;
-	float maxLean = 0.45;
+	float maxLean = 0.45f;
 	unsigned seed = 42;
 };
 
 // Grass: 풀밭 메쉬
-// - generate() / draw(): Scence에서 호출될 함수
-// - glDrawElementsInstanced로 한 번에 렌더 (grass 셰이더)
-// - 바람 흔들림은 셰이더에서 time uniform으로
+// - generate() / draw(): Scene에서 호출될 함수
+// >> + addBlade() 추가
+// - 모든 풀잎을 TriMesh 하나에 합쳐 glDrawElements 1번(phong 셰이더)
+// - 바람 흔들림은 셰이더에서 time uniform으로(예정)
 // - 풀잎 하나를 코드로 생성 (중심에 베지에곡선 후 폭 조절로 끝으로 갈수록 가늘어지는 풀잎)
-// - 수천 개 위치/회전/크기를 랜덤 생성
+// - 수천 개 위치/회전/높이/휘는정도를 격자에 맞춰 랜덤 생성
 class Grass
 {
 public:
 	TriMesh mesh;
-	bool generate(const GrassParams& p);
+	bool generate(const GrassParams& params);
 	void draw(const ShaderProgram& shader);
+private:
+	void addBlade(const glm::mat4& model, float baseWidth, float h, float lean, int segments);
 };
