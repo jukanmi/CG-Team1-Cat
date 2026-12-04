@@ -45,10 +45,9 @@ glm::vec3 ArcballCamera::mapToSphere(float x, float y, int width, int height) co
 
 void ArcballCamera::syncBVH(Animal& animal)
 {
-    if (animal.node)
-        animal.node->setTransform(animal.model.transform);
-    if (bvhRoot)
-        bvhRoot->refit();
+    (void)animal; // BVH가 model.transform을 직접 읽으므로 박스만 다시 계산하면 됨
+    if (animalBVH)
+        animalBVH->refit();
 }
 
 // transform = T(position) * R * S 구조라고 가정. 회전·확대는 position(동물 발밑)을 중심으로

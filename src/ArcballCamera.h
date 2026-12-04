@@ -5,7 +5,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
-#include <memory>
 #include <Model.h>
 
 // Camera-related parameters + arcball control
@@ -25,12 +24,12 @@ private:
    
     glm::vec3 mapToSphere(float x, float y, int width, int height) const;
 
-    // animal.model.transform을 바꾼 뒤 호출: TransformNode 갱신 + 루트 refit (피킹이 새 위치를 따라가게)
+    // animal.model.transform을 바꾼 뒤 호출: animalBVH refit (피킹이 새 위치를 따라가게)
     void syncBVH(Animal& animal);
 
 public:
-    // Scene::init() 뒤에 scene.bvhRoot를 넣어 줄 것. nullptr이면 refit 생략
-    std::shared_ptr<bvh::BvhNode> bvhRoot;
+    // Scene::init() 뒤에 &scene.animalBVH를 넣어 줄 것. nullptr이면 refit 생략
+    bvh::BVH* animalBVH = nullptr; // Scene이 소유, 여기선 가리키기만 함 (delete 금지)
 
     // 선택한 동물 조작. 구현은 BVH/Picking 연결 후
     // prevMouse, curMouse: 이전/현재 커서 픽셀 좌표 (드래그 한 프레임분)

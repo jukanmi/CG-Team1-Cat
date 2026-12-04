@@ -47,6 +47,13 @@ bool AABB::hit(const Ray& r, float t0, float t1) const {
     return true;
 }
 
+bool AABB::overlaps(const AABB& other) const {
+    // 세 축 모두에서 구간이 겹쳐야 겹침
+    return min.x <= other.max.x && max.x >= other.min.x
+        && min.y <= other.max.y && max.y >= other.min.y
+        && min.z <= other.max.z && max.z >= other.min.z;
+}
+
 float AABB::center(int axis) const {
     return 0.5f * (min[axis] + max[axis]);
 }
@@ -112,139 +119,61 @@ bool Triangle::hit(const Ray& r, float t0, float t1, HitRecord& rec) const {
     rec.t = t;
     rec.point = r.at(t);
     rec.normal = normal_;
-    rec.object = this;
     return true;
 }
 
-// ---------------- TransformNode ----------------
+// ---------------- BvhNode (삼각형 트리, 로컬 좌표) ----------------
 
-TransformNode::TransformNode(std::shared_ptr<Surface> child, const glm::mat4& modelMatrix, int id)
-    : child_(std::move(child)), id_(id) {
-    setTransform(modelMatrix);
+BvhNode* BvhNode::create(std::vector<Triangle*>& tris) {
+    return create(tris, 0, static_cast<int>(tris.size()));
 }
 
-void TransformNode::setTransform(const glm::mat4& modelMatrix) {
-    modelMatrix_ = modelMatrix;
-    invMatrix_ = glm::inverse(modelMatrix);
-    if (child_) {
-        worldBbox_ = AABB::transform(child_->boundingBox(), modelMatrix_);
-    }
-}
-
-bool TransformNode::hit(const Ray& r, float t0, float t1, HitRecord& rec) const {
-    if (!child_ || !worldBbox_.hit(r, t0, t1)) {
-        return false;
-    }
-
-    Ray localRay;
-    localRay.origin = transformPoint(invMatrix_, r.origin);
-    localRay.dir = glm::mat3(invMatrix_) * r.dir;
-
-    if (!child_->hit(localRay, t0, t1, rec)) {
-        return false;
-    }
-
-    rec.point = transformPoint(modelMatrix_, rec.point);
-    // 법선 벡터는 역전치 행렬의 상위 3x3 부분을 곱해 변환
-    rec.normal = safeNormalize(glm::transpose(glm::mat3(invMatrix_)) * rec.normal);
-    rec.id = id_;
-    return true;
-}
-
-// ---------------- BvhNode ----------------
-
-std::shared_ptr<BvhNode> BvhNode::create(std::vector<std::shared_ptr<Surface>>& objects) {
-    if (objects.empty()) {
-        return nullptr;
-    }
-
-    AABB totalBox;
-    for (const auto& obj : objects) {
-        totalBox = AABB::combine(totalBox, obj->boundingBox());
-    }
-    return create(objects, 0, static_cast<int>(objects.size()), totalBox.longestAxis());
-}
-
-std::shared_ptr<BvhNode> BvhNode::create(
-    std::vector<std::shared_ptr<Surface>>& objects,
-    int start,
-    int end,
-    int axis) {
-
-    auto node = std::make_shared<BvhNode>();
+BvhNode* BvhNode::create(std::vector<Triangle*>& tris, int start, int end) {
     int n = end - start;
     if (n <= 0) {
         return nullptr;
     }
+    BvhNode* node = new BvhNode();
 
     if (n == 1) {
-        node->left_ = objects[start];
-        node->right_ = nullptr;
-        node->bbox_ = node->left_->boundingBox();
+        node->tri_ = tris[start];
+        node->bbox_ = node->tri_->boundingBox();
         return node;
     }
 
-    if (n == 2) {
-        node->left_ = objects[start];
-        node->right_ = objects[start + 1];
-        node->bbox_ = AABB::combine(node->left_->boundingBox(), node->right_->boundingBox());
-        return node;
-    }
-
-    AABB totalBox;
+    AABB total;
     for (int i = start; i < end; ++i) {
-        totalBox = AABB::combine(totalBox, objects[i]->boundingBox());
+        total = AABB::combine(total, tris[i]->boundingBox());
     }
 
-    float m = totalBox.center(axis);
-    auto midIt = std::partition(objects.begin() + start, objects.begin() + end,
-        [axis, m](const std::shared_ptr<Surface>& obj) {
-            return obj->boundingBox().center(axis) < m;
-        });
-
-    int mid = static_cast<int>(midIt - objects.begin());
+    // 가장 긴 축의 중심 기준으로 둘로 나눔. 한쪽이 비면 개수로 반씩
+    int axis = total.longestAxis();
+    float m = total.center(axis);
+    auto midIt = std::partition(tris.begin() + start, tris.begin() + end,
+        [axis, m](const Triangle* tri) { return tri->boundingBox().center(axis) < m; });
+    int mid = static_cast<int>(midIt - tris.begin());
     if (mid == start || mid == end) {
         mid = start + n / 2;
     }
 
-    int newAxis = totalBox.longestAxis();
-    node->left_ = create(objects, start, mid, newAxis);
-    node->right_ = create(objects, mid, end, newAxis);
+    node->left_ = create(tris, start, mid);
+    node->right_ = create(tris, mid, end);
     node->bbox_ = AABB::combine(node->left_->boundingBox(), node->right_->boundingBox());
-
     return node;
-}
-
-void BvhNode::refit() {
-    if (!left_ && !right_) {
-        return;
-    }
-
-    if (auto leftBvh = std::dynamic_pointer_cast<BvhNode>(left_)) {
-        leftBvh->refit();
-    }
-    if (auto rightBvh = std::dynamic_pointer_cast<BvhNode>(right_)) {
-        rightBvh->refit();
-    }
-
-    if (left_ && right_) {
-        bbox_ = AABB::combine(left_->boundingBox(), right_->boundingBox());
-    } else if (left_) {
-        bbox_ = left_->boundingBox();
-    } else {
-        bbox_ = right_->boundingBox();
-    }
 }
 
 bool BvhNode::hit(const Ray& r, float t0, float t1, HitRecord& rec) const {
     if (!bbox_.hit(r, t0, t1)) {
         return false;
     }
+    if (tri_) {
+        return tri_->hit(r, t0, t1, rec);
+    }
 
     HitRecord lrec;
     bool leftHit = (left_ != nullptr) && left_->hit(r, t0, t1, lrec);
 
-    // 왼쪽에서 충돌했다면 오른쪽 탐색 범위를 lrec.t까지로 좁혀 가속화
+    // 왼쪽에서 맞았다면 오른쪽은 lrec.t보다 가까운 것만 찾음
     float maxT = leftHit ? lrec.t : t1;
     HitRecord rrec;
     bool rightHit = (right_ != nullptr) && right_->hit(r, t0, maxT, rrec);
@@ -262,18 +191,170 @@ bool BvhNode::hit(const Ray& r, float t0, float t1, HitRecord& rec) const {
 
 // ---------------- Mesh ----------------
 
-std::shared_ptr<BvhNode> buildMeshBVH(const ::Model& model) {
-    std::vector<std::shared_ptr<Surface>> tris;
+BvhNode* buildMeshBVH(const Model& model) {
+    std::vector<Triangle*> tris;
     for (const TriMesh& mesh : model.meshes) {
         for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
             const glm::vec4& a = mesh.vertices[mesh.indices[i]];
             const glm::vec4& b = mesh.vertices[mesh.indices[i + 1]];
             const glm::vec4& c = mesh.vertices[mesh.indices[i + 2]];
-            tris.push_back(std::make_shared<Triangle>(
-                glm::vec3(a), glm::vec3(b), glm::vec3(c)));
+            tris.push_back(new Triangle(glm::vec3(a), glm::vec3(b), glm::vec3(c)));
         }
     }
     return BvhNode::create(tris);
+}
+
+// ---------------- BVH (Model 단위 상위 트리, 인덱스 기반) ----------------
+
+int BVH::add(const Model* model) {
+    items_.push_back(Item{model, buildMeshBVH(*model)});
+    return static_cast<int>(items_.size()) - 1;
+}
+
+void BVH::clear() {
+    for (Item& item : items_) {
+        delete item.mesh;
+    }
+    items_.clear();
+    nodes_.clear();
+}
+
+AABB BVH::worldBox(int i) const {
+    const Item& item = items_[i];
+    if (!item.mesh) {
+        return AABB{};   // 빈 박스 (min > max) → 레이가 절대 안 맞음
+    }
+    return AABB::transform(item.mesh->boundingBox(), item.model->transform);
+}
+
+void BVH::build() {
+    nodes_.clear();
+    if (items_.empty()) {
+        return;
+    }
+    std::vector<int> idx(items_.size());
+    for (int i = 0; i < size(); ++i) {
+        idx[i] = i;
+    }
+    buildNode(idx, 0, size());
+}
+
+int BVH::buildNode(std::vector<int>& idx, int start, int end) {
+    int self = static_cast<int>(nodes_.size());
+    nodes_.push_back(Node{});   // 자식보다 먼저 추가 → refit에서 뒤에서부터 계산 가능
+
+    int n = end - start;
+    if (n == 1) {
+        nodes_[self].item = idx[start];
+        nodes_[self].box = worldBox(idx[start]);
+        return self;
+    }
+
+    // 월드 박스를 한 번씩만 계산해 두고 분할에 사용
+    std::vector<AABB> boxes(items_.size());
+    AABB total;
+    for (int i = start; i < end; ++i) {
+        boxes[idx[i]] = worldBox(idx[i]);
+        total = AABB::combine(total, boxes[idx[i]]);
+    }
+
+    // 가장 긴 축의 중심 기준으로 둘로 나눔. 한쪽이 비면 개수로 반씩
+    int axis = total.longestAxis();
+    float m = total.center(axis);
+    auto midIt = std::partition(idx.begin() + start, idx.begin() + end,
+        [&](int i) { return boxes[i].center(axis) < m; });
+    int mid = static_cast<int>(midIt - idx.begin());
+    if (mid == start || mid == end) {
+        mid = start + n / 2;
+    }
+
+    int left = buildNode(idx, start, mid);
+    int right = buildNode(idx, mid, end);   // push_back으로 nodes_가 재할당될 수 있으니 참조는 여기서 새로 잡음
+    nodes_[self].left = left;
+    nodes_[self].right = right;
+    nodes_[self].box = AABB::combine(nodes_[left].box, nodes_[right].box);
+    return self;
+}
+
+void BVH::refit() {
+    // 자식은 항상 부모보다 뒤 인덱스 → 뒤에서부터 계산하면 자식이 먼저 갱신됨
+    for (int i = static_cast<int>(nodes_.size()) - 1; i >= 0; --i) {
+        Node& node = nodes_[i];
+        if (node.item >= 0) {
+            node.box = worldBox(node.item);
+        } else {
+            node.box = AABB::combine(nodes_[node.left].box, nodes_[node.right].box);
+        }
+    }
+}
+
+void BVH::query(int i, std::vector<int>& out) const {
+    out.clear();
+    if (nodes_.empty() || i < 0 || i >= size() || !items_[i].mesh) {
+        return;   // 트리가 없거나, 삼각형 없는 item은 아무와도 충돌 안 함
+    }
+
+    AABB box = worldBox(i);
+    std::vector<int> stack{0};
+    while (!stack.empty()) {
+        const Node& node = nodes_[stack.back()];
+        stack.pop_back();
+        if (!node.box.overlaps(box)) {
+            continue;   // 이 노드 아래 전부 안 겹침
+        }
+        if (node.item < 0) {
+            stack.push_back(node.left);
+            stack.push_back(node.right);
+        } else if (node.item != i) {
+            out.push_back(node.item);
+        }
+    }
+}
+
+int BVH::hit(const Ray& r, float t0, float t1, HitRecord& rec) const {
+    int best = -1;
+    float closest = t1;   // 맞을 때마다 줄여서 더 먼 노드는 박스 검사에서 탈락
+
+    std::vector<int> stack;
+    if (!nodes_.empty()) {
+        stack.push_back(0);
+    }
+    while (!stack.empty()) {
+        const Node& node = nodes_[stack.back()];
+        stack.pop_back();
+        if (!node.box.hit(r, t0, closest)) {
+            continue;
+        }
+        if (node.item < 0) {
+            stack.push_back(node.left);
+            stack.push_back(node.right);
+            continue;
+        }
+
+        const Item& item = items_[node.item];
+        if (!item.mesh) {
+            continue;
+        }
+
+        // 레이를 Model 로컬로 옮겨 삼각형 트리에 쏨
+        // dir은 정규화하지 않음 → 로컬 t = 월드 t (closest를 그대로 비교 가능)
+        const glm::mat4& model = item.model->transform;
+        glm::mat4 inv = glm::inverse(model);
+        Ray local;
+        local.origin = transformPoint(inv, r.origin);
+        local.dir = glm::mat3(inv) * r.dir;
+
+        HitRecord tmp;
+        if (item.mesh->hit(local, t0, closest, tmp)) {
+            closest = tmp.t;
+            rec.t = tmp.t;
+            rec.point = transformPoint(model, tmp.point);
+            // 법선은 역전치 행렬의 상위 3x3으로 변환
+            rec.normal = safeNormalize(glm::transpose(glm::mat3(inv)) * tmp.normal);
+            best = node.item;
+        }
+    }
+    return best;
 }
 
 } // namespace bvh

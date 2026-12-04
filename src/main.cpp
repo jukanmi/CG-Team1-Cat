@@ -55,7 +55,7 @@ bool init()
     if (!scene.init())
         return false;
 
-    arcball.bvhRoot = scene.bvhRoot;
+    arcball.animalBVH = &scene.animalBVH;
 
     camera = FirstPersonCamera();
     camera.aspect = (GLfloat)SCR_WIDTH / (GLfloat)SCR_HEIGHT;
