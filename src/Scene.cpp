@@ -64,6 +64,11 @@ bool Scene::init()
 		animalBVH.add(&a.model);
 	animalBVH.build();
 
+	// 지형: 바닥 (y = 0 평면, 두께 1). 윗면을 FLOOR_EPS만큼 내려서 바닥에 서 있는 동물·플레이어는 안 걸리고 파고들 때만 걸리게
+	const float FLOOR_EPS = 1e-3f;
+	float hf = 0.5f * FLOOR_SIZE;
+	animalBVH.addTerrain(bvh::AABB(glm::vec3(-hf, -1.0f, -hf), glm::vec3(hf, -FLOOR_EPS, hf)));
+
 	std::cout << "Scene: " << animals.size() << " animals\n";
 	return true;
 }

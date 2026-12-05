@@ -25,7 +25,8 @@ private:
     glm::vec3 mapToSphere(float x, float y, int width, int height) const;
 
     // animal.model.transform을 바꾼 뒤 호출: animalBVH refit (피킹이 새 위치를 따라가게)
-    void syncBVH(Animal& animal);
+    // 다른 동물과 삼각형이 닿으면 oldTransform/oldPosition으로 되돌리고 false
+    bool syncBVH(Animal& animal, const glm::mat4& oldTransform, const glm::vec3& oldPosition);
 
 public:
     // Scene::init() 뒤에 &scene.animalBVH를 넣어 줄 것. nullptr이면 refit 생략

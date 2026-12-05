@@ -55,6 +55,14 @@ public:
     AABB boundingBox() const { return bbox_; }
     bool hit(const Ray& r, float t0, float t1, HitRecord& rec) const; // Moller-Trumbore
 
+    // 삼각형-삼각형 교차 (SAT, 분리축 17개). 면/모서리/꼭짓점이 닿기만 해도 true
+    // otherToThis: other의 정점을 이 삼각형 좌표계로 옮기는 행렬 (같은 좌표계면 단위행렬)
+    bool intersects(const Triangle& other, const glm::mat4& otherToThis = glm::mat4(1.0f)) const;
+
+    // 삼각형-AABB 교차 (SAT, 분리축 13개). 닿기만 해도 true
+    // toBox: 이 삼각형 정점을 box 좌표계로 옮기는 행렬 (예: model.transform → 월드 박스)
+    bool intersects(const AABB& box, const glm::mat4& toBox = glm::mat4(1.0f)) const;
+
 private:
     glm::vec3 v0_, v1_, v2_;
     glm::vec3 normal_;
@@ -78,6 +86,16 @@ public:
 
     AABB boundingBox() const { return bbox_; }
     bool hit(const Ray& r, float t0, float t1, HitRecord& rec) const; // 로컬 레이 기준
+
+    // 삼각형 트리끼리 교차 (닿는 삼각형 쌍이 하나라도 있으면 true, 찾는 즉시 종료)
+    // otherToThis: other의 로컬 좌표를 이 트리의 로컬 좌표로 옮기는 행렬
+    //   (예: inverse(this쪽 model.transform) * other쪽 model.transform)
+    // 노드 쌍의 박스가 안 겹치면 그 아래는 건너뛰고, 둘 다 리프면 Triangle::intersects
+    bool intersects(const BvhNode& other, const glm::mat4& otherToThis) const;
+
+    // 삼각형 트리와 AABB 교차 (닿는 삼각형이 하나라도 있으면 true)
+    // toBox: 이 트리의 로컬 좌표를 box 좌표계로 옮기는 행렬 (예: model.transform)
+    bool intersects(const AABB& box, const glm::mat4& toBox) const;
 
 private:
     BvhNode* left_ = nullptr;
@@ -103,8 +121,14 @@ public:
 
     int add(const Model* model);       // 삼각형 트리를 만들어 보관, 인덱스 반환. 다 넣은 뒤 build()
     const Model* get(int i) const { return items_[i].model; }
+    int indexOf(const Model* model) const; // model의 item 인덱스, 없으면 -1 (선형 검색)
     int size() const { return static_cast<int>(items_.size()); }
-    void clear();                        // mesh delete + 트리 비움 (Model은 지우지 않음)
+    void clear();                        // mesh delete + 트리·지형 비움 (Model은 지우지 않음)
+
+    // 지형(바닥, 전시대, 벽 등): 움직이지 않는 월드 AABB 목록. 피킹 대상 아님, 충돌만
+    // 선형 검색 (개수가 적다는 가정). 닿기만 해도 충돌이므로, 위에 올라서는 면은 살짝 아래로 둘 것
+    void addTerrain(const AABB& box) { terrain_.push_back(box); }
+    const std::vector<AABB>& terrain() const { return terrain_; }
 
     void build();                        // 현재 model->transform 기준으로 트리를 처음부터 다시 만듦 (items는 유지)
     void refit();                        // 트리 모양은 그대로, 박스만 다시 계산
@@ -115,6 +139,15 @@ public:
     // items_[i]의 월드 AABB와 겹치는 다른 item 인덱스를 out에 담음 (자기 자신 제외, out은 비우고 시작)
     // 충돌 후보 찾기용 (broad phase). 호출 전에 refit()/build()로 박스가 최신이어야 함
     void query(int i, std::vector<int>& out) const;
+
+    // items_[i]가 지형 또는 다른 item과 삼각형 단위로 닿아 있으면 true
+    // 지형: 박스 겹침 → 삼각형 트리 vs 박스 / item: query로 후보 → 삼각형 트리 쌍 검사
+    // 호출 전에 refit()/build()로 박스가 최신이어야 함
+    bool collides(int i) const;
+
+    // 월드 AABB(예: 플레이어 박스)가 지형과 겹치거나 item과 삼각형 단위로 닿아 있으면 true
+    // 호출 전에 박스가 최신이어야 함
+    bool collides(const AABB& box) const;
 
 private:
     struct Item {
@@ -130,6 +163,7 @@ private:
 
     std::vector<Item> items_;
     std::vector<Node> nodes_;       // nodes_[0] = 루트. 자식은 항상 부모보다 뒤에 있음
+    std::vector<AABB> terrain_;     // 지형 박스 (월드, 고정)
 
     AABB worldBox(int i) const;     // items_[i]의 월드 AABB (mesh 로컬 박스를 model->transform으로 변환)
     int buildNode(std::vector<int>& idx, int start, int end); // idx[start, end)로 노드 생성, 노드 인덱스 반환

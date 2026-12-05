@@ -15,6 +15,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <GLFW/glfw3.h>
+#include <BVH.h>
 
 // Camera-related parameters
 class FirstPersonCamera
@@ -37,7 +38,18 @@ public:
     bool screenToRay(const glm::vec2& mousePos, const glm::ivec2& screenSize,
                      glm::vec3& outOrigin, glm::vec3& outDir) const;
 
+    // 이동 충돌 검사용. Scene::init() 뒤에 &scene.animalBVH를 넣어 줄 것. nullptr이면 검사 안 함
+    const bvh::BVH* collisionBVH = nullptr; // Scene이 소유, 가리키기만 함
+
+    // 플레이어 몸통 박스 (월드). 눈 위치 기준으로 발끝까지
+    bvh::AABB playerBox() const;
+
 private:
+    // 플레이어 박스 크기: 눈에서 발끝까지 EYE_HEIGHT, 머리 위 여유 HEAD, 가로/세로 반지름 RADIUS
+    static constexpr GLfloat EYE_HEIGHT = 1.5f;
+    static constexpr GLfloat HEAD = 0.1f;
+    static constexpr GLfloat RADIUS = 0.3f;
+
     // 카메라 위치, 이동속도
     glm::vec3 position = glm::vec3(0.0f, 1.5f, 0.0f);
     GLfloat moveSpeed = 5.0f;

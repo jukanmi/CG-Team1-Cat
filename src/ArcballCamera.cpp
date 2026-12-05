@@ -43,11 +43,23 @@ glm::vec3 ArcballCamera::mapToSphere(float x, float y, int width, int height) co
     return glm::normalize(glm::vec3(nx, ny, 0.0f));
 }
 
-void ArcballCamera::syncBVH(Animal& animal)
+bool ArcballCamera::syncBVH(Animal& animal, const glm::mat4& oldTransform, const glm::vec3& oldPosition)
 {
-    (void)animal; // BVH가 model.transform을 직접 읽으므로 박스만 다시 계산하면 됨
-    if (animalBVH)
-        animalBVH->refit();
+    if (!animalBVH)
+        return true;
+
+    animalBVH->refit(); // BVH가 model.transform을 직접 읽으므로 박스만 다시 계산하면 됨
+
+    // 다른 동물 + 지형(바닥 등)과 닿으면 충돌
+    int i = animalBVH->indexOf(&animal.model);
+    if (i < 0 || !animalBVH->collides(i))
+        return true;
+
+    // 충돌 → 변경 취소
+    animal.model.transform = oldTransform;
+    animal.position = oldPosition;
+    animalBVH->refit();
+    return false;
 }
 
 // transform = T(position) * R * S 구조라고 가정. 회전·확대는 position(동물 발밑)을 중심으로
@@ -73,15 +85,18 @@ void ArcballCamera::rotate(Animal& animal, const glm::vec2& prevMouse, const glm
 
 void ArcballCamera::rotateBy(Animal& animal, const glm::quat& delta)
 {
+    glm::mat4 oldTransform = animal.model.transform;
     animal.model.transform = aroundPivot(animal.position, glm::mat4_cast(delta)) * animal.model.transform;
-    syncBVH(animal);
+    syncBVH(animal, oldTransform, animal.position);
 }
 
 void ArcballCamera::move(Animal& animal, const glm::vec3& delta)
 {
+    glm::mat4 oldTransform = animal.model.transform;
+    glm::vec3 oldPosition = animal.position;
     animal.position += delta;
     animal.model.transform = glm::translate(glm::mat4(1.0f), delta) * animal.model.transform;
-    syncBVH(animal);
+    syncBVH(animal, oldTransform, oldPosition);
 }
 
 void ArcballCamera::zoom(Animal& animal, float delta)
@@ -93,6 +108,7 @@ void ArcballCamera::zoom(Animal& animal, float delta)
     float next = glm::clamp(cur * std::exp(delta * STEP), MIN_SCALE, MAX_SCALE);
 
     glm::mat4 s = glm::scale(glm::mat4(1.0f), glm::vec3(next / cur));
+    glm::mat4 oldTransform = animal.model.transform;
     animal.model.transform = aroundPivot(animal.position, s) * animal.model.transform;
-    syncBVH(animal);
+    syncBVH(animal, oldTransform, animal.position);
 }
