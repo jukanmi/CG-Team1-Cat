@@ -11,10 +11,12 @@ layout(location = 2) in vec2 vTexCoord;
 uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
+uniform mat4 lightSpaceMatrix;
 
 out vec3 fragPos;    // 월드 위치
 out vec3 fragNormal; // 월드 법선
 out vec2 uv;
+out vec4 fragPosLight;
 
 void main()
 {
@@ -22,5 +24,6 @@ void main()
     fragPos = worldPos.xyz;
     fragNormal = transpose(inverse(mat3(model))) * vNormal;
     uv = vTexCoord;
+    fragPosLight = lightSpaceMatrix * worldPos;
     gl_Position = projection * view * worldPos;
 }

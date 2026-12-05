@@ -3,6 +3,7 @@
 #include "Scene.h"
 #include "ShaderProgram.h"
 
+#include <cfloat>
 #include <iostream>
 
 // 씬 배치 상수
@@ -55,8 +56,48 @@ bool Scene::init()
 			* glm::scale(glm::mat4(1.0f), glm::vec3(ANIMAL_SCALE));
 	}
 
+	// 배치가 끝난 뒤 트리 구축: 동물마다 삼각형 BVH(로컬, 1번만) → TransformNode → 루트 BvhNode
+	std::vector<std::shared_ptr<bvh::Surface>> instances;
+	for (size_t i = 0; i < animals.size(); i++) {
+		Animal& a = animals[i];
+		std::shared_ptr<bvh::BvhNode> mesh = bvh::buildMeshBVH(a.model);
+		if (!mesh) continue; // 삼각형 없는 모델은 피킹 대상에서 제외
+		a.node = std::make_shared<bvh::TransformNode>(
+			mesh, a.model.transform, (int)i);
+		instances.push_back(a.node);
+	}
+	bvhRoot = bvh::BvhNode::create(instances);
+
 	std::cout << "Scene: " << animals.size() << " animals\n";
 	return true;
+}
+
+void Scene::computeBounds(glm::vec3& casterMin, glm::vec3& casterMax,
+                          glm::vec3& sceneMin, glm::vec3& sceneMax) const
+{
+	float h = 0.5f * FLOOR_SIZE;
+	sceneMin = glm::vec3(-h, 0.0f, -h);
+	sceneMax = glm::vec3(h, 0.0f, h);
+
+	casterMin = glm::vec3(FLT_MAX);
+	casterMax = glm::vec3(-FLT_MAX);
+	for (const Animal& a : animals) {
+		const glm::vec3& lo = a.model.bboxMin;
+		const glm::vec3& hi = a.model.bboxMax;
+		for (int i = 0; i < 8; i++) {
+			glm::vec3 c((i & 1) ? hi.x : lo.x, (i & 2) ? hi.y : lo.y, (i & 4) ? hi.z : lo.z);
+			glm::vec3 p = glm::vec3(a.model.transform * glm::vec4(c, 1.0f));
+			casterMin = glm::min(casterMin, p);
+			casterMax = glm::max(casterMax, p);
+		}
+	}
+	if (animals.empty()) {
+		casterMin = sceneMin;
+		casterMax = sceneMax;
+	}
+
+	sceneMin = glm::min(sceneMin, casterMin);
+	sceneMax = glm::max(sceneMax, casterMax);
 }
 
 // shader.use()와 view/projection 설정은 호출하는 쪽(main)에서. 섀도 패스에서 depth 셰이더로 불러도 됨
@@ -67,6 +108,7 @@ void Scene::draw(const ShaderProgram& shader)
 	shader.setVec3("lightColor", light.color);
 	shader.setFloat("lightIntensity", light.intensity);
 	shader.setInt("lightOn", light.on);
+	shader.setInt("shadowOn", light.shadow);
 	shader.setInt("highlight", 0);
 
 	floor.render(shader);
@@ -80,4 +122,16 @@ void Scene::draw(const ShaderProgram& shader)
 		a.model.draw(shader);
 		shader.setInt("highlight", 0);
 	}
+}
+
+int Scene::pick(const glm::vec3& origin, const glm::vec3& dir) const
+{
+	if (!bvhRoot) return -1;
+
+	bvh::Ray ray{origin, dir};
+
+	bvh::HitRecord rec;
+	if (!bvhRoot->hit(ray, 0.0f, FLT_MAX, rec))
+		return -1;
+	return rec.id;
 }

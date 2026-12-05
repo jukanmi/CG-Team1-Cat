@@ -4,6 +4,7 @@
 #include <string>
 
 #include <Geometry.h>
+#include <BVH.h>
 
 
 // [역할] Model: Assimp로 OBJ 모델 파일을 읽어 TriMesh 묶음으로 만든다
@@ -38,6 +39,7 @@ public:
 struct Animal
 {
 	Model model;          // model.transform = 동물 배치 (Arcball이 회전·확대 시 수정)
+	std::shared_ptr<bvh::TransformNode> node; // 삼각형 BVH(로컬) + model.transform. transform 바꾸면 setTransform 후 루트 refit
 	glm::vec3 position;   // 전시대 위치 (바닥 기준). 동물이 회전해도 전시대는 고정
 	std::string name;     // UI 표시용
 	std::string info;     // UI 표시용 설명

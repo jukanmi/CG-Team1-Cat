@@ -14,17 +14,27 @@
 #include "FirstPersonCamera.h"
 #include "ShaderProgram.h"
 #include "Scene.h"
+#include "ArcballCamera.h"
+#include "UI.h"
+#include <imgui.h>
+#include "ShadowMap.h"
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, int mods);
 void mouse_button_callback(GLFWwindow *window, int button, int action, int mods);
 void cursor_pos_callback(GLFWwindow *window, double xpos, double ypos);
+void scroll_callback(GLFWwindow *window, double xoffset, double yoffset);
+void setCursorFree(GLFWwindow *window, bool free);
 
 // Camera object for viewing
 // 현수: FirstPersonCamera 도입
 FirstPersonCamera camera;
 ShaderProgram shader;
+ShaderProgram depthShader;
+ShadowMap shadowMap;
 Scene scene;
+ArcballCamera arcball; // 선택한 동물 이동/회전 (ImGui에서 호출)
+bool cursorFree = false; // true: 커서 해제(선택 모드), false: 1인칭 잠금
 
 // dt 계산용
 GLfloat dt = 0.0f;
@@ -38,8 +48,14 @@ bool init()
 {
     if (!shader.initShader("shaders/phong.vert", "shaders/phong.frag"))
         return false;
+    if (!depthShader.initShader("shaders/depth.vert", "shaders/depth.frag"))
+        return false;
+    if (!shadowMap.init(2048))
+        return false;
     if (!scene.init())
         return false;
+
+    arcball.bvhRoot = scene.bvhRoot;
 
     camera = FirstPersonCamera();
     camera.aspect = (GLfloat)SCR_WIDTH / (GLfloat)SCR_HEIGHT;
@@ -50,14 +66,33 @@ bool init()
     return true;
 }
 
+void renderShadowMap()
+{
+    glm::vec3 casterMin, casterMax, sceneMin, sceneMax;
+    scene.computeBounds(casterMin, casterMax, sceneMin, sceneMax);
+    shadowMap.update(scene.light.dir, casterMin, casterMax, sceneMin, sceneMax);
+
+    depthShader.use();
+    depthShader.setMat4("lightSpaceMatrix", shadowMap.lightSpaceMatrix);
+    shadowMap.beginPass();
+    scene.draw(depthShader);
+    shadowMap.endPass(SCR_WIDTH, SCR_HEIGHT);
+}
+
 void display()
 {
     glm::mat4 view = camera.getViewMatrix();
+
+    if (scene.light.on && scene.light.shadow)
+        renderShadowMap();
 
     shader.use();
     shader.setViewMat(view);
     shader.setProjMat(camera.getProjMatrix());
     shader.setVec3("viewPos", glm::vec3(glm::inverse(view)[3]));
+    shader.setMat4("lightSpaceMatrix", shadowMap.lightSpaceMatrix);
+    shadowMap.bind(1);
+    shader.setInt("shadowMap", 1);
     scene.draw(shader);
 }
 
@@ -78,10 +113,12 @@ int main(int argc, char **argv)
     }
 
     glfwMakeContextCurrent(window);
+    glfwGetFramebufferSize(window, &SCR_WIDTH, &SCR_HEIGHT);
     glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
     glfwSetKeyCallback(window, keyboard_callback);
     glfwSetMouseButtonCallback(window, mouse_button_callback);
     glfwSetCursorPosCallback(window, cursor_pos_callback);
+    glfwSetScrollCallback(window, scroll_callback);
 
     if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
         std::cout << "Failed to initialize GLAD" << std::endl;
@@ -91,6 +128,7 @@ int main(int argc, char **argv)
     if (!init()) {
         return -1;
     }
+    UI::init(window); // 콜백 등록 뒤에 호출 (기존 콜백 체이닝)
 
     // 루프 시작 전 prevFrame 값 세팅
     prevFrame = static_cast<GLfloat>(glfwGetTime());
@@ -113,20 +151,35 @@ int main(int argc, char **argv)
         // 카메라 키보드 입력 처리
         camera.processKeyboard(window, dt);
 
-        // 카메라 마우스 입력 처리
-        camera.processMouse(window, prevXPos, prevYPos);
+        // 카메라 마우스 입력 처리 (커서 해제 중에는 시점 고정)
+        if (!cursorFree)
+            camera.processMouse(window, prevXPos, prevYPos);
 
         // 커서 위치 갱신
         glfwGetCursorPos(window, &prevXPos, &prevYPos);
 
         display();
 
+        UI::beginFrame();
+        UI::drawPanels(scene, arcball);
+        UI::endFrame();
+
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
 
+    UI::shutdown();
     glfwTerminate();
     return 0;
+}
+
+// 커서 해제(선택 모드) / 잠금(1인칭) 전환. 해제=동물 조작, 잠금=선택 해제
+void setCursorFree(GLFWwindow *window, bool free)
+{
+    cursorFree = free;
+    glfwSetInputMode(window, GLFW_CURSOR, free ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
+    if (!free) scene.selected = -1;
+    glfwGetCursorPos(window, &prevXPos, &prevYPos); // 복귀 시 시점 튐 방지
 }
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height)
@@ -139,19 +192,46 @@ void framebuffer_size_callback(GLFWwindow *window, int width, int height)
 
 void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, int mods)
 {
-    if (action == GLFW_PRESS && key == GLFW_KEY_ESCAPE)
-        glfwSetWindowShouldClose(window, true);
+    if (action == GLFW_PRESS && key == GLFW_KEY_ESCAPE) {
+        if (cursorFree) setCursorFree(window, false); // 선택 해제 + 1인칭 복귀
+        else glfwSetWindowShouldClose(window, true);
+    }
 }
 
 void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
 {
-    double xpos, ypos;
-    glfwGetCursorPos(window, &xpos, &ypos);
+    if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return;
+    if (UI::wantsMouse()) return; // ImGui 패널 조작 중이면 피킹 안 함
 
-    if (button == GLFW_MOUSE_BUTTON_LEFT) {
-        //if (action == GLFW_PRESS) camera.startDrag((float)xpos, (float)ypos, SCR_WIDTH, SCR_HEIGHT);
-        //else if (action == GLFW_RELEASE) camera.endDrag();
+    int w, h;
+    glfwGetWindowSize(window, &w, &h);
+
+    // 잠금 중: 화면 중앙(조준점), 해제 중: 실제 커서 위치로 피킹
+    glm::vec2 mouse(w * 0.5f, h * 0.5f);
+    if (cursorFree) {
+        double x, y;
+        glfwGetCursorPos(window, &x, &y);
+        mouse = glm::vec2((float)x, (float)y);
     }
+
+    glm::vec3 origin, dir;
+    if (!camera.screenToRay(mouse, glm::ivec2(w, h), origin, dir)) return;
+
+    int hit = scene.pick(origin, dir);
+    if (hit >= 0) {
+        scene.selected = hit;
+        if (!cursorFree) setCursorFree(window, true); // 선택 시 커서 해제
+    } else if (cursorFree) {
+        setCursorFree(window, false); // 빈 곳 클릭 → 선택 해제 + 1인칭 복귀
+    }
+}
+
+// 휠: 선택한 동물 확대/축소 (커서 해제 중, ImGui 위가 아닐 때)
+void scroll_callback(GLFWwindow *window, double xoffset, double yoffset)
+{
+    if (!cursorFree || UI::wantsMouse()) return;
+    if (scene.selected < 0 || scene.selected >= (int)scene.animals.size()) return;
+    arcball.zoom(scene.animals[scene.selected], (float)yoffset);
 }
 
 void cursor_pos_callback(GLFWwindow *window, double xpos, double ypos)
