@@ -15,6 +15,8 @@ static const float ROW_Z = -4.0f;         // 전시대 줄의 z 위치
 // 울타리: fence.obj는 정규화 후 길이(가장 긴 변) = 1, 길이 방향 = z축
 static const float FENCE_TARGET_LEN = 2.0f; // 울타리 한 칸의 목표 길이 (실제 길이는 변에 딱 맞게 조정)
 static const float FENCE_AREA = 30.0f;      // 울타리로 두르는 정사각형 한 변 (바닥 40보다 작게 → 그림자가 바닥 안에 떨어짐)
+static const float FENCE_HEIGHT = 1.2f;   // 충돌용 벽 높이
+static const float FENCE_WALL_T = 0.2f;   // 충돌용 벽 두께
 
 // 전시할 동물 목록. 에셋 추가 시 여기에 한 줄씩
 struct AnimalEntry { const char* path; const char* name; const char* info; };
@@ -93,6 +95,15 @@ bool Scene::init()
 	const float FLOOR_EPS = 1e-3f;
 	float hf = 0.5f * FLOOR_SIZE;
 	animalBVH.addTerrain(bvh::AABB(glm::vec3(-hf, -1.0f, -hf), glm::vec3(hf, -FLOOR_EPS, hf)));
+
+	// 울타리 벽 충돌: 울타리 사각형 변마다 얇은 박스 하나 (플레이어·동물이 못 넘어감)
+	if (!fenceTransforms.empty()) {
+		const float fh = 0.5f * FENCE_AREA, h = FENCE_HEIGHT, t = FENCE_WALL_T;
+		animalBVH.addTerrain(bvh::AABB(glm::vec3(-fh - t, 0, -fh - t), glm::vec3(fh + t, h, -fh + t)));
+		animalBVH.addTerrain(bvh::AABB(glm::vec3(-fh - t, 0,  fh - t), glm::vec3(fh + t, h,  fh + t)));
+		animalBVH.addTerrain(bvh::AABB(glm::vec3(-fh - t, 0, -fh - t), glm::vec3(-fh + t, h, fh + t)));
+		animalBVH.addTerrain(bvh::AABB(glm::vec3( fh - t, 0, -fh - t), glm::vec3( fh + t, h, fh + t)));
+	}
 
 	std::cout << "Scene: " << animals.size() << " animals, " << fenceTransforms.size() << " fence segments\n";
 	return true;
