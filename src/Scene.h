@@ -30,7 +30,10 @@ public:
 	Grass grass; // 현수: 씬에 풀 추가
 	std::vector<Animal> animals;
 	bvh::BVH animalBVH;          // 동물 단위 트리. 리프 인덱스 = animals 인덱스 (animalBVH.get(i) = &animals[i].model)
+	Model fence;                           // 울타리 모델 (한 번만 로드, 변환만 바꿔 여러 번 그림)
+	std::vector<glm::mat4> fenceTransforms; // 울타리 한 칸(segment)마다의 배치 행렬
 	DirLight light;
+	bool wireframe = false;
 	int selected = -1;           // 선택된 동물 인덱스 (-1 = 없음), pick 결과
 
 	bool init();                            // GL 컨텍스트 이후 호출: 바닥/전시대 생성, 동물 로드·배치
