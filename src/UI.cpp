@@ -84,10 +84,6 @@ static void animalSection(Scene& scene, ArcballCamera& arcball)
     }
     Animal& a = scene.animals[scene.selected];
 
-    static std::vector<glm::vec3> euler; // 동물별 누적 오일러 각(도)
-    if (euler.size() != scene.animals.size()) euler.assign(scene.animals.size(), glm::vec3(0.0f));
-    glm::vec3& e = euler[scene.selected];
-
     ImGui::Text("%s", a.name.c_str());
     ImGui::TextWrapped("%s", a.info.c_str());
     ImGui::Separator();
@@ -96,13 +92,7 @@ static void animalSection(Scene& scene, ArcballCamera& arcball)
     if (ImGui::DragFloat3("위치", &pos.x, 0.02f))
         arcball.move(a, pos - a.position);
 
-    glm::vec3 prev = e;
-    if (ImGui::DragFloat3("회전(도)", &e.x, 0.5f)) {
-        glm::quat qNew = glm::quat(glm::radians(e));
-        glm::quat qOld = glm::quat(glm::radians(prev));
-        arcball.rotateBy(a, qNew * glm::inverse(qOld));
-    }
-    ImGui::TextDisabled("휠: 확대/축소 · ESC: 선택 해제");
+    ImGui::TextDisabled("동물 드래그: 회전 · 휠: 확대/축소 · ESC: 선택 해제");
 }
 
 void drawPanels(Scene& scene, ArcballCamera& arcball)

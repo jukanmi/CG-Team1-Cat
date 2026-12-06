@@ -81,17 +81,18 @@ bool Scene::init()
 		}
 	}
 
-	// 배치가 끝난 뒤 트리 구축: 동물마다 삼각형 BVH(로컬, 1번만) → TransformNode → 루트 BvhNode
-	std::vector<std::shared_ptr<bvh::Surface>> instances;
-	for (size_t i = 0; i < animals.size(); i++) {
-		Animal& a = animals[i];
-		std::shared_ptr<bvh::BvhNode> mesh = bvh::buildMeshBVH(a.model);
-		if (!mesh) continue; // 삼각형 없는 모델은 피킹 대상에서 제외
-		a.node = std::make_shared<bvh::TransformNode>(
-			mesh, a.model.transform, (int)i);
-		instances.push_back(a.node);
-	}
-	bvhRoot = bvh::BvhNode::create(instances);
+	// 배치가 끝난 뒤 트리 구축: add()가 Model마다 삼각형 BVH(로컬, 1번만)를 만들고, build()가 월드 AABB로 상위 트리 구성
+	// 동물마다 빠짐없이 add해야 BVH 인덱스 = animals 인덱스
+	// animals는 여기서 더 push_back하지 않음 (Model 포인터가 무효가 되지 않게)
+	animalBVH.clear(); // init을 다시 부른 경우 이전 것 해제
+	for (Animal& a : animals)
+		animalBVH.add(&a.model);
+	animalBVH.build();
+
+	// 지형: 바닥 (y = 0 평면, 두께 1). 윗면을 FLOOR_EPS만큼 내려서 바닥에 서 있는 동물·플레이어는 안 걸리고 파고들 때만 걸리게
+	const float FLOOR_EPS = 1e-3f;
+	float hf = 0.5f * FLOOR_SIZE;
+	animalBVH.addTerrain(bvh::AABB(glm::vec3(-hf, -1.0f, -hf), glm::vec3(hf, -FLOOR_EPS, hf)));
 
 	std::cout << "Scene: " << animals.size() << " animals, " << fenceTransforms.size() << " fence segments\n";
 	return true;
@@ -147,7 +148,6 @@ void Scene::draw(const ShaderProgram& shader)
 	shader.setInt("highlight", 0);
 
 	floor.render(shader);
-	grass.draw(shader); // 풀밭 그리기
 
 	// 울타리: 같은 모델을 칸마다 transform만 바꿔 그림
 	for (const glm::mat4& xf : fenceTransforms) {
@@ -167,12 +167,7 @@ void Scene::draw(const ShaderProgram& shader)
 
 int Scene::pick(const glm::vec3& origin, const glm::vec3& dir) const
 {
-	if (!bvhRoot) return -1;
-
 	bvh::Ray ray{origin, dir};
-
 	bvh::HitRecord rec;
-	if (!bvhRoot->hit(ray, 0.0f, FLT_MAX, rec))
-		return -1;
-	return rec.id;
+	return animalBVH.hit(ray, 0.0f, FLT_MAX, rec); // 리프 인덱스 = animals 인덱스
 }

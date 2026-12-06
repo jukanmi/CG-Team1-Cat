@@ -4,7 +4,6 @@
 #include <Model.h>
 #include <Grass.h> // 현수: 씬에 풀 추가
 
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -30,7 +29,7 @@ public:
 	TriMesh floor;
 	Grass grass; // 현수: 씬에 풀 추가
 	std::vector<Animal> animals;
-	std::shared_ptr<bvh::BvhNode> bvhRoot; // 동물 TransformNode들을 묶은 트리 (id = animals 인덱스), 동물 없으면 nullptr
+	bvh::BVH animalBVH;          // 동물 단위 트리. 리프 인덱스 = animals 인덱스 (animalBVH.get(i) = &animals[i].model)
 	Model fence;                           // 울타리 모델 (한 번만 로드, 변환만 바꿔 여러 번 그림)
 	std::vector<glm::mat4> fenceTransforms; // 울타리 한 칸(segment)마다의 배치 행렬
 	DirLight light;
@@ -43,7 +42,7 @@ public:
 	void draw(const ShaderProgram& shader); // 조명 uniform 설정 후 바닥·전시대·동물 렌더 (선택 동물은 highlight)
 
 	// 월드 레이(origin, dir)에 가장 먼저 맞는 동물 인덱스, 없으면 -1
-	// bvhRoot 한 번 hit → 월드 AABB → TransformNode(로컬 변환) → 삼각형까지 검사
+	// animalBVH 한 번 hit → 월드 AABB → 레이를 Model 로컬로 변환 → 삼각형까지 검사
 	// dir은 정규화하지 않아도 됨 (camera.screenToRay 결과를 그대로 넘기면 됨)
 	int pick(const glm::vec3& origin, const glm::vec3& dir) const;
 };
