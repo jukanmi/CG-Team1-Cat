@@ -66,8 +66,8 @@ void main()
 	// 바람 처리
 	vec3 windDir = vec3(cos(windAngle), 0.0, sin(windAngle));
 	float waveK = 2.0 * radians(180.0) / windWaveLength;
-	float phase = -dot(rootPos.xz, windDir.xz) * waveK;
-	fragPos += windDir * sin(time * windSpeed + phase) * windStrength * t * t;
+	float phase = -dot(rootPos.xz, windDir.xz) * waveK + angle * 0.15;
+	fragPos += windDir * (0.6 + 0.4 * sin(time * windSpeed + phase)) * windStrength * t * t * h;
 
 	uv = vec2(u, t);
 	fragPosLight = lightSpaceMatrix * vec4(fragPos, 1.0);
