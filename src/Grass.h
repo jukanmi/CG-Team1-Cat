@@ -16,6 +16,7 @@
 // maxLean: 풀잎 끝이 휘는 정도
 // seed: 난수 시드
 // chunkSize: 청크 사이즈
+// lodNear, lodFar, lodMinRatio: lod를 안할 거리, lod를 최대로 할 거리, lod 최대로 할 때 그리는 비율
 struct GrassParams
 {
 	float planeWidth = 40.0f;
@@ -28,6 +29,9 @@ struct GrassParams
 	float maxLean = 0.45f;
 	unsigned seed = 42;
 	float chunkSize = 5;
+	float lodNear = 5.0f;
+	float lodFar = 20.0f;
+	float lodMinRatio = 0.15f;
 };
 
 // GrassChunk: 풀밭을 청크로 나눠서 관리
@@ -58,15 +62,19 @@ struct DirLight;
 // Grass: 인스턴싱 풀밭
 // 베지에곡선, 폭, 회전은 grass.vert에서 계산
 // 그림자는 받기만 함 (섀도 패스에서 제외)
-// 바람 흔들림은 셰이더에서 time uniform으로(예정)
+// 바람 흔들림은 셰이더에서 time uniform으로
+// 거리에 따라 LOD 적용. 청크의 풀잎들 일부를 덜 그리는 방식으로.
 // - generate(): 기본 풀잎 1개(u, t 정점) + 풀잎별 인스턴스(위치, 회전, 높이, 휨) 생성 후 gpu 업로드
-// - draw(): 전용셰이더(shaders/grass.vert/frag)로 glDrawElementsInstanced 1번
+// - draw(): 전용셰이더(shaders/grass.vert/frag)로 보이는 청크만 glDrawElementsInstanced, 거리에 따라 그리는 개수 줄임
 // - vector<GrassInstance> instances: 풀잎들 인스턴스 담고있음
 // - vector<vec2> basicVertices: 기본 풀잎의 정점 위치를 담고있음
 // - vector<unsigned int> basicIndices: 기본 풀잎의 인덱스 정보를 담고있음
 // - GLuint vao, vbo, instanceVBO, ebo: 기본풀잎버퍼, 인스턴스버퍼, 인덱스버퍼
 // - ShaderProgram shader: 풀잎 전용 셰이더
 // - bladeBaseWidth: 풀잎 밑동 폭
+// - std::vector<GrassChunk> chunks: 청크를 담고있음
+// - drawChunks, drawBlades: 디버깅용
+// - lodNear, lodFar, lodMinRatio: LOD를 안할 거리, LOD를 최대로 할 거리, 가장 먼 곳의 비율
 
 class Grass
 {
@@ -80,6 +88,9 @@ public:
 	float bladeBaseWidth;
 	std::vector<GrassChunk> chunks;
 	int drawChunks = 0, drawBlades = 0;
+	float lodNear = 0;
+	float lodFar = 0;
+	float lodMinRatio = 0;
 	bool generate(const GrassParams& params);
 	void draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3 viewPos,
 		const glm::mat4& lightSpaceMatrix, const DirLight& light, float time);

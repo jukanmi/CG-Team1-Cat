@@ -4,6 +4,7 @@
 #include <random>
 #include <cstddef>
 #include "Scene.h"
+#include <algorithm>
 
 // Grass.h 선언의 구현
 
@@ -68,7 +69,11 @@ bool Grass::generate(const GrassParams& params)
 	float cellX = params.planeWidth / cols;
 	float cellZ = params.planeDepth / rows;
 
+	// params에서 추후 쓸 값들 저장하기
 	bladeBaseWidth = params.bladeBaseWidth;
+	lodNear = params.lodNear;
+	lodFar = params.lodFar;
+	lodMinRatio = params.lodMinRatio;
 
 	// 풀잎메쉬 하나 만들기
 	buildBasicBlade(params.segments);
@@ -119,6 +124,9 @@ bool Grass::generate(const GrassParams& params)
 		float x1 = x0 + params.chunkSize;
 		float z0 = -params.planeDepth / 2.0f + cz * params.chunkSize;
 		float z1 = z0 + params.chunkSize;
+
+		// lod를 위해 청크 내부 셔플하기(일부만 그려도 청크 내부를 전체적으로 채울 수 있게)
+		std::shuffle(chunkInstances[i].begin(), chunkInstances[i].end(), rng);
 
 		chunks.push_back({ glm::vec3(x0 - margin, 0.0f, z0 - margin), glm::vec3(x1 + margin, params.maxH, z1 + margin),
 			(int)instances.size(), (int)chunkInstances[i].size() });
@@ -253,11 +261,17 @@ void Grass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::
 		// location 2
 		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(GrassInstance), (void*)(base + offsetof(GrassInstance, h)));
 
-		// 그리기
-		glDrawElementsInstanced(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0, chunks[i].count);
+		// 카메라와의 거리로 lod 계산
+		glm::vec3 nearest = glm::clamp(viewPos, chunks[i].min, chunks[i].max);
+		float d = glm::distance(viewPos, nearest);
+		float ratio = glm::mix(1.0f, lodMinRatio, glm::clamp((d - lodNear) / (lodFar - lodNear), 0.0f, 1.0f));
+		int drawNum = glm::max(1, (int)(chunks[i].count * ratio));
+
+		// lod 반영하여 그리기
+		glDrawElementsInstanced(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0, drawNum);
 		drawChunks++;
-		drawBlades += chunks[i].count;
+		drawBlades += drawNum;
 	}
-	printf("%d %d\n", drawChunks, drawBlades);
+	//printf("%d %d\n", drawChunks, drawBlades);
 	glBindVertexArray(0);
 }
