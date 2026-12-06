@@ -115,7 +115,7 @@ bool Grass::generate(const GrassParams& params)
 	}
 
 	// 청크번호대로 정렬된 인스턴스 집어넣기
-	float margin = params.maxH * params.maxLean + 0.1f + bladeBaseWidth / 2.0f;
+	float margin = params.maxH * params.maxLean + MAX_WIND_STRENGTH + bladeBaseWidth / 2.0f;
 	for (int i = 0; i < chunkInstances.size(); i++)
 	{
 		int cx = i % chunkCols;
@@ -232,9 +232,13 @@ void Grass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::
 	shader.setInt("lightOn", light.on);
 	shader.setInt("shadowOn", light.shadow);
 	shader.setInt("shadowMap", 1);
-	shader.setVec3("segColor", glm::vec3(0.35f, 0.55f, 0.25f));
 	shader.setFloat("bladeBaseWidth", bladeBaseWidth);
 	shader.setFloat("time", time);
+	shader.setFloat("windAngle", windAngle);
+	shader.setFloat("windSpeed", windSpeed);
+	shader.setFloat("windWaveLength", windWaveLength);
+	shader.setFloat("windStrength", windStrength);
+	shader.setVec3("segColor", grassColor);
 	
 	// 시야 안쪽 청크만 그리기
 

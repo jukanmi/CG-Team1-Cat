@@ -59,6 +59,9 @@ struct GrassInstance
 // 풀 전용 셰이더를 위한 조명 전방선언
 struct DirLight;
 
+// 바람 최대 강도. 청크 가장자리 계산 때 쓰임
+static const float MAX_WIND_STRENGTH = 0.5f;
+
 // Grass: 인스턴싱 풀밭
 // 베지에곡선, 폭, 회전은 grass.vert에서 계산
 // 그림자는 받기만 함 (섀도 패스에서 제외)
@@ -66,15 +69,17 @@ struct DirLight;
 // 거리에 따라 LOD 적용. 청크의 풀잎들 일부를 덜 그리는 방식으로.
 // - generate(): 기본 풀잎 1개(u, t 정점) + 풀잎별 인스턴스(위치, 회전, 높이, 휨) 생성 후 gpu 업로드
 // - draw(): 전용셰이더(shaders/grass.vert/frag)로 보이는 청크만 glDrawElementsInstanced, 거리에 따라 그리는 개수 줄임
-// - vector<GrassInstance> instances: 풀잎들 인스턴스 담고있음
-// - vector<vec2> basicVertices: 기본 풀잎의 정점 위치를 담고있음
-// - vector<unsigned int> basicIndices: 기본 풀잎의 인덱스 정보를 담고있음
-// - GLuint vao, vbo, instanceVBO, ebo: 기본풀잎버퍼, 인스턴스버퍼, 인덱스버퍼
+// - instances: 풀잎들 인스턴스 담고있음
+// - basicVertices: 기본 풀잎의 정점 위치를 담고있음
+// - basicIndices: 기본 풀잎의 인덱스 정보를 담고있음
+// - vao, vbo, instanceVBO, ebo: 기본풀잎버퍼, 인스턴스버퍼, 인덱스버퍼
 // - ShaderProgram shader: 풀잎 전용 셰이더
 // - bladeBaseWidth: 풀잎 밑동 폭
-// - std::vector<GrassChunk> chunks: 청크를 담고있음
+// - chunks: 청크를 담고있음
 // - drawChunks, drawBlades: 디버깅용
 // - lodNear, lodFar, lodMinRatio: LOD를 안할 거리, LOD를 최대로 할 거리, 가장 먼 곳의 비율
+// - windAngle, windSpeed, windWaveLength, windStrength: imgui에서 조절할 바람 파라미터
+// - grassColor: 풀색깔
 
 class Grass
 {
@@ -91,6 +96,8 @@ public:
 	float lodNear = 0;
 	float lodFar = 0;
 	float lodMinRatio = 0;
+	float windAngle = 0, windSpeed = 2.0f, windWaveLength = 5.0f, windStrength = 0.1f;
+	glm::vec3 grassColor = glm::vec3(0.35f, 0.55f, 0.25f);
 	bool generate(const GrassParams& params);
 	void draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3 viewPos,
 		const glm::mat4& lightSpaceMatrix, const DirLight& light, float time);

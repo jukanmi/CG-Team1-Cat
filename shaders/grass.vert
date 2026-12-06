@@ -14,6 +14,10 @@ uniform mat4 projection;
 uniform mat4 lightSpaceMatrix;
 uniform float bladeBaseWidth;
 uniform float time;
+uniform float windSpeed;
+uniform float windStrength;
+uniform float windWaveLength;
+uniform float windAngle;
 
 out vec3 fragPos; // 월드 위치
 out vec3 fragNormal; // 월드 법선
@@ -60,12 +64,10 @@ void main()
 	fragNormal = rotation * localNormal;
 
 	// 바람 처리
-	vec3 windDir = normalize(vec3(1.0, 0.0, 0.5));
-	float speed = 2.0;
-	float waveK = 2.0 * radians(180.0) / 5.0;
+	vec3 windDir = vec3(cos(windAngle), 0.0, sin(windAngle));
+	float waveK = 2.0 * radians(180.0) / windWaveLength;
 	float phase = -dot(rootPos.xz, windDir.xz) * waveK;
-	float strength = 0.1;
-	fragPos += windDir * sin(time * speed + phase) * strength * t * t;
+	fragPos += windDir * sin(time * windSpeed + phase) * windStrength * t * t;
 
 	uv = vec2(u, t);
 	fragPosLight = lightSpaceMatrix * vec4(fragPos, 1.0);
