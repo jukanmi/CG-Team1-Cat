@@ -35,6 +35,8 @@ ShadowMap shadowMap;
 Scene scene;
 ArcballCamera arcball; // 선택한 동물 이동/회전 (ImGui에서 호출)
 bool cursorFree = false; // true: 커서 해제(선택 모드), false: 1인칭 잠금
+bool rotating = false;   // 선택 모드에서 동물 위 좌클릭 드래그 중 → arcball 회전
+glm::vec2 lastMouse;     // 회전 드래그 직전 커서 위치
 
 // dt 계산용
 GLfloat dt = 0.0f;
@@ -178,6 +180,7 @@ int main(int argc, char **argv)
 void setCursorFree(GLFWwindow *window, bool free)
 {
     cursorFree = free;
+    rotating = false;
     glfwSetInputMode(window, GLFW_CURSOR, free ? GLFW_CURSOR_NORMAL : GLFW_CURSOR_DISABLED);
     if (!free) scene.selected = -1;
     glfwGetCursorPos(window, &prevXPos, &prevYPos); // 복귀 시 시점 튐 방지
@@ -201,7 +204,9 @@ void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, in
 
 void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
 {
-    if (button != GLFW_MOUSE_BUTTON_LEFT || action != GLFW_PRESS) return;
+    if (button != GLFW_MOUSE_BUTTON_LEFT) return;
+    if (action == GLFW_RELEASE) { rotating = false; return; }
+    if (action != GLFW_PRESS) return;
     if (UI::wantsMouse()) return; // ImGui 패널 조작 중이면 피킹 안 함
 
     int w, h;
@@ -221,7 +226,8 @@ void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
     int hit = scene.pick(origin, dir);
     if (hit >= 0) {
         scene.selected = hit;
-        if (!cursorFree) setCursorFree(window, true); // 선택 시 커서 해제
+        if (cursorFree) { rotating = true; lastMouse = mouse; } // 선택 모드에서 동물 클릭 → 드래그로 회전
+        else setCursorFree(window, true); // 선택 시 커서 해제
     } else if (cursorFree) {
         setCursorFree(window, false); // 빈 곳 클릭 → 선택 해제 + 1인칭 복귀
     }
@@ -237,5 +243,13 @@ void scroll_callback(GLFWwindow *window, double xoffset, double yoffset)
 
 void cursor_pos_callback(GLFWwindow *window, double xpos, double ypos)
 {
-    //camera.drag((float)xpos, (float)ypos, SCR_WIDTH, SCR_HEIGHT);
+    // 화면 전체를 arcball 구로 보고 드래그 → 선택한 동물 회전 (회전축은 화면 기준)
+    if (!rotating || !cursorFree) return;
+    if (scene.selected < 0 || scene.selected >= (int)scene.animals.size()) return;
+
+    int w, h;
+    glfwGetWindowSize(window, &w, &h); // 커서 좌표는 창 좌표계 (프레임버퍼 아님)
+    glm::vec2 cur((float)xpos, (float)ypos);
+    arcball.rotate(scene.animals[scene.selected], lastMouse, cur, glm::ivec2(w, h), camera.getViewMatrix());
+    lastMouse = cur;
 }
