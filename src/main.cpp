@@ -18,6 +18,7 @@
 #include "UI.h"
 #include <imgui.h>
 #include "ShadowMap.h"
+#include "Reflection.h"
 
 void framebuffer_size_callback(GLFWwindow *window, int width, int height);
 void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, int mods);
@@ -32,6 +33,8 @@ FirstPersonCamera camera;
 ShaderProgram shader;
 ShaderProgram depthShader;
 ShadowMap shadowMap;
+ShaderProgram waterShader;
+Reflection reflection;
 Scene scene;
 ArcballCamera arcball; // 선택한 동물 이동/회전 (ImGui에서 호출)
 bool cursorFree = false; // true: 커서 해제(선택 모드), false: 1인칭 잠금
@@ -52,6 +55,8 @@ bool init()
         return false;
     if (!depthShader.initShader("shaders/depth.vert", "shaders/depth.frag"))
         return false;
+    if (!waterShader.initShader("shaders/water.vert", "shaders/water.frag"))
+        return false;
     if (!shadowMap.init(2048))
         return false;
     if (!scene.init())
@@ -60,6 +65,7 @@ bool init()
     arcball.animalBVH = &scene.animalBVH;
 
     camera = FirstPersonCamera();
+    camera.setPosition(scene.spawnPos); // 다리 위에서 시작
     camera.aspect = (GLfloat)SCR_WIDTH / (GLfloat)SCR_HEIGHT;
     camera.zFar = 100.0f; // 바닥 40x40이 잘리지 않게
     camera.collisionBVH = &scene.animalBVH; // 동물과 닿으면 이동 취소 (camera 재생성 뒤에 넣어야 함)
@@ -97,8 +103,36 @@ void display()
     shader.setMat4("lightSpaceMatrix", shadowMap.lightSpaceMatrix);
     shadowMap.bind(1);
     shader.setInt("shadowMap", 1);
+    // 반사 패스: 수면(y=WATER_Y) 기준으로 뒤집은 카메라로 동물만 그림
+    const float WATER_Y = 0.02f;
+    bool refl = reflection.resize(SCR_WIDTH, SCR_HEIGHT);
+    if (refl) {
+        glm::mat4 rv = view * Reflection::mirror(WATER_Y);
+        shader.setViewMat(rv);
+        shader.setVec3("viewPos", glm::vec3(glm::inverse(rv)[3]));
+        reflection.begin();
+        scene.drawAnimals(shader);
+        reflection.end(SCR_WIDTH, SCR_HEIGHT);
+        shader.setViewMat(view);
+        shader.setVec3("viewPos", glm::vec3(glm::inverse(view)[3]));
+    }
+
     if (scene.wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     scene.draw(shader);
+
+    // 강
+    waterShader.use();
+    waterShader.setViewMat(view);
+    waterShader.setProjMat(camera.getProjMatrix());
+    waterShader.setVec3("viewPos", glm::vec3(glm::inverse(view)[3]));
+    waterShader.setVec3("lightDir", scene.light.dir);
+    waterShader.setVec3("lightColor", scene.light.color);
+    waterShader.setFloat("lightIntensity", scene.light.intensity);
+    waterShader.setInt("lightOn", scene.light.on);
+    reflection.bind(2);
+    waterShader.setInt("reflTex", 2);
+    scene.drawRiver(waterShader);
+    shader.use();
     scene.grass.draw(view, camera.getProjMatrix(), glm::vec3(glm::inverse(view)[3]),
         shadowMap.lightSpaceMatrix, scene.light, (float)glfwGetTime());
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);

@@ -9,8 +9,11 @@
 // 씬 배치 상수
 static const float FLOOR_SIZE = 40.0f;
 static const float ANIMAL_SCALE = 1.5f;   // Model은 가장 긴 변 = 1로 정규화돼 있음
-static const float SPACING = 3.0f;        // 전시대 간격 (x축)
-static const float ROW_Z = -4.0f;         // 전시대 줄의 z 위치
+static const float SPACING = 4.0f;        // 같은 강둑 동물 간격 (z축)
+static const float RIVER_WIDTH = 5.0f;   // 강 폭 (x방향, 중앙 z축을 따라 흐름)
+static const float BRIDGE_Z = 4.0f;      // 다리 중심 z (동물 줄 반대편)
+static const float BRIDGE_W = 2.5f;       // 다리 폭 (z방향)
+static const float ROW_Z = -9.0f;         // 첫 동물의 z 위치 (강둑을 따라 +z로 나열)
 
 // 울타리: fence.obj는 정규화 후 길이(가장 긴 변) = 1, 길이 방향 = z축
 static const float FENCE_TARGET_LEN = 2.0f; // 울타리 한 칸의 목표 길이 (실제 길이는 변에 딱 맞게 조정)
@@ -35,7 +38,21 @@ bool Scene::init()
 
 	floor.segColor = glm::vec3(0.28f, 0.24f, 0.14f); // 바닥 색 >> 현수: 이제 풀밭이 아니라 바닥이라 흙 색깔로 바꿈
 
+	if (!createPlaneMesh(RIVER_WIDTH, FLOOR_SIZE, river))
+		return false;
+	river.segColor = glm::vec3(0.05f, 0.18f, 0.28f); // 짙은 물색
+	river.modelTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.02f, 0.0f)); // 바닥 위로 살짝 (z-fighting 방지)
+
+	// 다리: 강 폭과 같은 길이의 상판 + 양옆 난간. 강 폭 방향 = x
+	const float bridgeLen = RIVER_WIDTH; // 강 폭과 딱 맞춤 (풀 위로 안 나감)
+	if (!createBoxMesh(bridgeLen, 0.15f, BRIDGE_W, bridgeDeck) || !createBoxMesh(bridgeLen, 0.5f, 0.1f, bridgeRail))
+		return false;
+	bridgeDeck.segColor = bridgeRail.segColor = glm::vec3(0.45f, 0.3f, 0.16f); // 나무색
+	spawnPos = glm::vec3(0.0f, 1.5f, BRIDGE_Z); // 다리 한가운데 (눈높이 1.5)
+	bridgeDeck.modelTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.15f, BRIDGE_Z));
+
 	GrassParams p;
+	p.riverHalfWidth = 0.5f * RIVER_WIDTH; // 풀 영역 = 강 영역 (같은 폭)
 	// createPlaneMesh에 쓰인 width와 depth 맞춰줘야됨
 	p.planeWidth = FLOOR_SIZE;
 	p.planeDepth = FLOOR_SIZE;
@@ -53,11 +70,12 @@ bool Scene::init()
 		animals.push_back(std::move(a));
 	}
 
-	// x축으로 한 줄, 가운데 정렬. 동물은 전시대 윗면에 올림 (Model 바닥 y = 0)
-	float startX = -0.5f * SPACING * (animals.size() - 1);
+	// 강 양쪽 강둑에 번갈아 배치 (짝수=왼쪽, 홀수=오른쪽). 오른쪽은 z를 2 엇갈리게
+	const float bankX = 0.5f * RIVER_WIDTH + 2.5f; // 강 가장자리에서 2.5 떨어진 곳
 	for (size_t i = 0; i < animals.size(); i++) {
 		Animal& a = animals[i];
-		a.position = glm::vec3(startX + SPACING * i, 0.0f, ROW_Z);
+		float side = (i % 2 == 0) ? -1.0f : 1.0f;
+		a.position = glm::vec3(side * bankX, 0.0f, ROW_Z + SPACING * (i / 2) + ((i % 2) ? 2.0f : 0.0f));
 		a.model.transform = glm::translate(glm::mat4(1.0f), a.position)
 			* glm::scale(glm::mat4(1.0f), glm::vec3(ANIMAL_SCALE));
 	}
@@ -74,9 +92,11 @@ bool Scene::init()
 
 		for (int k = 0; k < count; k++) {
 			float t = -half + len * (k + 0.5f); // 칸 중심의 변 위 좌표
-			// 앞/뒤 변 (x방향으로 뻗음)
-			fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(t, 0, -half)) * R90 * S);
-			fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(t, 0,  half)) * R90 * S);
+			// 앞/뒤 변 (x방향으로 뻗음). 강과 겹치는 칸은 제외
+			if (glm::abs(t) - 0.5f * len >= 0.5f * RIVER_WIDTH) {
+				fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(t, 0, -half)) * R90 * S);
+				fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(t, 0,  half)) * R90 * S);
+			}
 			// 왼/오른 변 (z방향으로 뻗음)
 			fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(-half, 0, t)) * S);
 			fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3( half, 0, t)) * S);
@@ -95,6 +115,13 @@ bool Scene::init()
 	const float FLOOR_EPS = 1e-3f;
 	float hf = 0.5f * FLOOR_SIZE;
 	animalBVH.addTerrain(bvh::AABB(glm::vec3(-hf, -1.0f, -hf), glm::vec3(hf, -FLOOR_EPS, hf)));
+
+	// 강 충돌: 강을 걸어 건널 수 없게 막되, 다리 구간(BRIDGE_W)만 비움
+	{
+		const float rh = 0.5f * RIVER_WIDTH, bh = 0.5f * BRIDGE_W, h = 0.5f;
+		animalBVH.addTerrain(bvh::AABB(glm::vec3(-rh, 0, -hf), glm::vec3(rh, h, BRIDGE_Z - bh)));
+		animalBVH.addTerrain(bvh::AABB(glm::vec3(-rh, 0, BRIDGE_Z + bh), glm::vec3(rh, h, hf)));
+	}
 
 	// 울타리 벽 충돌: 울타리 사각형 변마다 얇은 박스 하나 (플레이어·동물이 못 넘어감)
 	if (!fenceTransforms.empty()) {
@@ -158,6 +185,8 @@ void Scene::draw(const ShaderProgram& shader)
 	shader.setInt("shadowOn", light.shadow);
 	shader.setInt("highlight", 0);
 
+	shader.setFloat("specStrength", 0.3f);
+	shader.setFloat("shininess", 32.0f);
 	floor.render(shader);
 
 	// 울타리: 같은 모델을 칸마다 transform만 바꿔 그림
@@ -166,6 +195,30 @@ void Scene::draw(const ShaderProgram& shader)
 		fence.draw(shader);
 	}
 
+	// 다리: 상판 + 난간 2개
+	bridgeDeck.render(shader);
+	for (float s : { -1.0f, 1.0f }) {
+		bridgeRail.modelTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.475f, BRIDGE_Z + s * (0.5f * BRIDGE_W - 0.05f)));
+		bridgeRail.render(shader);
+	}
+
+	drawAnimals(shader);
+}
+
+// 강: water 셰이더(use/view/projection/조명 uniform은 호출하는 쪽에서)
+void Scene::drawRiver(const ShaderProgram& water)
+{
+	river.render(water);
+}
+
+// 동물만 (반사 패스에서도 사용). 조명 uniform은 draw()와 같게 설정
+void Scene::drawAnimals(const ShaderProgram& shader)
+{
+	shader.setVec3("lightDir", light.dir);
+	shader.setVec3("lightColor", light.color);
+	shader.setFloat("lightIntensity", light.intensity);
+	shader.setInt("lightOn", light.on);
+	shader.setInt("shadowOn", light.shadow);
 	for (size_t i = 0; i < animals.size(); i++) {
 		Animal& a = animals[i];
 

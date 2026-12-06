@@ -28,6 +28,7 @@ public:
 
     void processKeyboard(GLFWwindow* window, GLfloat dt);
     void processMouse(GLFWwindow* window, double prevXPos, double prevYPos);
+    void setPosition(const glm::vec3& p) { position = p; } // 시작 위치 지정용
     glm::mat4 getViewMatrix() const;
     glm::mat4 getProjMatrix() const;
 

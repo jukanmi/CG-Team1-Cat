@@ -27,6 +27,9 @@ class Scene
 {
 public:
 	TriMesh floor;
+	TriMesh bridgeDeck, bridgeRail; // 다리 상판 / 난간 (난간은 transform만 바꿔 양쪽에 그림)
+	glm::vec3 spawnPos = glm::vec3(0.0f, 1.5f, 0.0f); // 플레이어 시작 위치 (다리 위, init에서 설정)
+	TriMesh river;               // 강 (z방향으로 가로지르는 띠, 반사광만)
 	Grass grass; // 현수: 씬에 풀 추가
 	std::vector<Animal> animals;
 	bvh::BVH animalBVH;          // 동물 단위 트리. 리프 인덱스 = animals 인덱스 (animalBVH.get(i) = &animals[i].model)
@@ -39,6 +42,8 @@ public:
 	bool init();                            // GL 컨텍스트 이후 호출: 바닥/전시대 생성, 동물 로드·배치
 	void computeBounds(glm::vec3& casterMin, glm::vec3& casterMax,
 	                   glm::vec3& sceneMin, glm::vec3& sceneMax) const;
+	void drawAnimals(const ShaderProgram& shader);  // 동물만 (반사 패스용)
+	void drawRiver(const ShaderProgram& water);     // 강 (water 셰이더)
 	void draw(const ShaderProgram& shader); // 조명 uniform 설정 후 바닥·전시대·동물 렌더 (선택 동물은 highlight)
 
 	// 월드 레이(origin, dir)에 가장 먼저 맞는 동물 인덱스, 없으면 -1
