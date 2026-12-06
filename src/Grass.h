@@ -7,16 +7,15 @@
 #include <Geometry.h>
 #include "ShaderProgram.h"
 
-/*
- *GrassParams: 풀밭을 만들 때 쓸 설정값
 
- * planeWidth, planeDepth: 풀밭 가로세로 길이(= Scene.cpp의 FLOOR_SIZE 정사각형과 맞추기)
- * bladeCount: 풀밭의 풀잎 개수
- * bladeBaseWidth, segments: 풀잎 밑동 폭, 베지에곡선을 몇등분할지
- * minH, maxH: 풀잎 높이 범위
- * maxLean: 풀잎 끝이 휘는 정도
- * seed: 난수 시드
- */
+// GrassParams: 풀밭을 만들 때 쓸 설정값
+// planeWidth, planeDepth: 풀밭 가로세로 길이(= Scene.cpp의 FLOOR_SIZE 정사각형과 맞추기)
+// bladeCount: 풀밭의 풀잎 개수
+// bladeBaseWidth, segments: 풀잎 밑동 폭, 베지에곡선을 몇등분할지
+// minH, maxH: 풀잎 높이 범위
+// maxLean: 풀잎 끝이 휘는 정도
+// seed: 난수 시드
+// chunkSize: 청크 사이즈
 struct GrassParams
 {
 	float planeWidth = 40.0f;
@@ -28,6 +27,19 @@ struct GrassParams
 	float maxH = 0.4f;
 	float maxLean = 0.45f;
 	unsigned seed = 42;
+	float chunkSize = 5;
+};
+
+// GrassChunk: 풀밭을 청크로 나눠서 관리
+// min, max: 청크를 감싸는 상자 끝과 끝 위치
+// first: Grass.instances에서 해당 청크의 첫번째 풀잎 인덱스
+// count: 청크에 든 풀잎 개수
+struct GrassChunk
+{
+	glm::vec3 min;
+	glm::vec3 max;
+	int first;
+	int count;
 };
 
 // GrassInstance: 각각의 풀잎이 갖고 있는 정보
@@ -66,6 +78,8 @@ public:
 	int indexCount = 0, instanceCount = 0;
 	ShaderProgram shader;
 	float bladeBaseWidth;
+	std::vector<GrassChunk> chunks;
+	int drawChunks = 0, drawBlades = 0;
 	bool generate(const GrassParams& params);
 	void draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3 viewPos,
 		const glm::mat4& lightSpaceMatrix, const DirLight& light, float time);

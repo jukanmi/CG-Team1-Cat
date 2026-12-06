@@ -14,6 +14,34 @@ static float random(std::mt19937& rng, float left, float right)
 	return std::uniform_real_distribution<float>(left, right)(rng);
 }
 
+// getPlanes(): frustumMatrix = projection * view에 대응하는 평면 6개를 구함
+static void getPlanes(const glm::mat4& frustumMatrix, glm::vec4 planes[])
+{
+	glm::mat4 t = glm::transpose(frustumMatrix);
+	planes[0] = t[3] + t[0];
+	planes[1] = t[3] - t[0];
+	planes[2] = t[3] + t[1];
+	planes[3] = t[3] - t[1];
+	planes[4] = t[3] + t[2];
+	planes[5] = t[3] - t[2];
+}
+
+// canSeeAABB(): 시야 평면과 청크박스가 겹치는지 검사
+static bool canSeeAABB(const glm::vec4 planes[], glm::vec3 min, glm::vec3 max)
+{
+	for (int i = 0; i < 6; i++)
+	{
+		glm::vec3 p;
+		p.x = planes[i].x >= 0 ? max.x : min.x;
+		p.y = planes[i].y >= 0 ? max.y : min.y;
+		p.z = planes[i].z >= 0 ? max.z : min.z;
+		// 
+		if (glm::dot(glm::vec3(planes[i]), p) + planes[i].w < 0.0f)
+			return false;
+	}
+	return true;
+}
+
 // generate(): params의 정보를 기반으로 기본 풀잎 메쉬와 인스턴스 데이터 생성 후 vao/vbo에 올림
 bool Grass::generate(const GrassParams& params)
 {
@@ -25,11 +53,16 @@ bool Grass::generate(const GrassParams& params)
 	int rows = (int)glm::ceil((float)params.bladeCount / cols);
 
 	int actualBladeNum = cols * rows;
+	int chunkCols = (int)glm::ceil(params.planeWidth / params.chunkSize);
+	int chunkRows = (int)glm::ceil(params.planeDepth / params.chunkSize);
+	int chunkNum = chunkRows * chunkCols;
 
 	// 초기화
 	std::mt19937 rng(params.seed);
 	instances.clear();
 	instances.reserve(actualBladeNum);
+	chunks.clear();
+	chunks.reserve(chunkNum);
 
 	// 격자 하나 크기
 	float cellX = params.planeWidth / cols;
@@ -39,6 +72,17 @@ bool Grass::generate(const GrassParams& params)
 
 	// 풀잎메쉬 하나 만들기
 	buildBasicBlade(params.segments);
+
+	// 청크번호대로 인스턴스 정렬하기 위한 임시 컨테이너
+	// chunkInstances[청크번호]
+	std::vector<std::vector<GrassInstance>> chunkInstances;
+	chunkInstances.clear();
+	chunkInstances.resize(chunkNum);
+	for (int i = 0; i < chunkInstances.size(); i++)
+	{
+		chunkInstances[i].clear();
+		chunkInstances[i].reserve(actualBladeNum / chunkNum);
+	}
 
 	// 풀잎 인스턴스 rows * cols ~= bladeCount만큼 만들기
 	for (int r = 0; r < rows; r++)
@@ -57,9 +101,29 @@ bool Grass::generate(const GrassParams& params)
 			// 회전각도 랜덤
 			float theta = random(rng, 0.0f, glm::two_pi<float>());
 
-			// >> 풀잎 정보 저장하기
-			instances.push_back({ glm::vec3(x, 0.0f, z), theta, h, lean });
+			// 청크 번호에 따라 저장
+			int cx = glm::clamp((int)((x + (float)params.planeWidth / 2.0f) / params.chunkSize), 0, chunkCols - 1);
+			int cz = glm::clamp((int)((z + (float)params.planeDepth / 2.0f) / params.chunkSize), 0, chunkRows - 1);
+			int chunkIndex = cz * chunkCols + cx;
+			chunkInstances[chunkIndex].push_back({ glm::vec3(x, 0.0f, z), theta, h, lean });
 		}
+	}
+
+	// 청크번호대로 정렬된 인스턴스 집어넣기
+	float margin = params.maxH * params.maxLean + 0.1f + bladeBaseWidth / 2.0f;
+	for (int i = 0; i < chunkInstances.size(); i++)
+	{
+		int cx = i % chunkCols;
+		int cz = i / chunkCols;
+		float x0 = -params.planeWidth / 2.0f + cx * params.chunkSize;
+		float x1 = x0 + params.chunkSize;
+		float z0 = -params.planeDepth / 2.0f + cz * params.chunkSize;
+		float z1 = z0 + params.chunkSize;
+
+		chunks.push_back({ glm::vec3(x0 - margin, 0.0f, z0 - margin), glm::vec3(x1 + margin, params.maxH, z1 + margin),
+			(int)instances.size(), (int)chunkInstances[i].size() });
+		for (int j = 0; j < chunkInstances[i].size(); j++)
+			instances.push_back(chunkInstances[i][j]);
 	}
 
 	// 만들어진 메쉬랑 인스턴스 적용하기
@@ -163,7 +227,37 @@ void Grass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::
 	shader.setVec3("segColor", glm::vec3(0.35f, 0.55f, 0.25f));
 	shader.setFloat("bladeBaseWidth", bladeBaseWidth);
 	shader.setFloat("time", time);
+	
+	// 시야 안쪽 청크만 그리기
+
+	// projection * view frustum의 평면들 구하기
+	glm::vec4 planes[6];
+	getPlanes(projection * view, planes);
+	
 	glBindVertexArray(vao);
-	glDrawElementsInstanced(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0, instanceCount);
+
+	glBindBuffer(GL_ARRAY_BUFFER, instanceVBO);
+
+	drawChunks = drawBlades = 0;
+	// 청크마다 그리기
+	for (int i = 0; i < chunks.size(); i++)
+	{
+		// 청크에 풀잎이 없거나 시야 밖이면 건너뛰기
+		if (chunks[i].count == 0 || !canSeeAABB(planes, chunks[i].min, chunks[i].max))
+			continue;
+		size_t base = chunks[i].first * sizeof(GrassInstance);
+
+		// location 1
+		glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(GrassInstance), (void*)(base + offsetof(GrassInstance, pos)));
+
+		// location 2
+		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(GrassInstance), (void*)(base + offsetof(GrassInstance, h)));
+
+		// 그리기
+		glDrawElementsInstanced(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0, chunks[i].count);
+		drawChunks++;
+		drawBlades += chunks[i].count;
+	}
+	printf("%d %d\n", drawChunks, drawBlades);
 	glBindVertexArray(0);
 }
