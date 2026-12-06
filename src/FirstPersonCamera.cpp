@@ -64,6 +64,27 @@ glm::mat4 FirstPersonCamera::getProjMatrix() const
     return glm::perspective(glm::radians(fovy), aspect, zNear, zFar);
 }
 
+bool FirstPersonCamera::screenToRay(const glm::vec2& mousePos, const glm::ivec2& screenSize,
+                                    glm::vec3& outOrigin, glm::vec3& outDir) const
+{
+    if (screenSize.x <= 0 || screenSize.y <= 0) return false; // 최소화 상태 등
+
+    // 1. 화면 좌표 → NDC. 마우스 y는 위에서 아래로 커지고 NDC y는 아래에서 위로 커지므로 뒤집는다
+    float x = 2.0f * mousePos.x / screenSize.x - 1.0f;
+    float y = 1.0f - 2.0f * mousePos.y / screenSize.y;
+
+    // 2. NDC의 near(z=-1), far(z=1) 두 점을 월드 좌표로 되돌린다
+    glm::mat4 invVP = glm::inverse(getProjMatrix() * getViewMatrix());
+    glm::vec4 nearW = invVP * glm::vec4(x, y, -1.0f, 1.0f);
+    glm::vec4 farW  = invVP * glm::vec4(x, y,  1.0f, 1.0f);
+    nearW /= nearW.w; // 원근 나눗셈 되돌리기
+    farW  /= farW.w;
+
+    outOrigin = glm::vec3(nearW);
+    outDir    = glm::vec3(farW - nearW);
+    return true;
+}
+
 void FirstPersonCamera::move(glm::vec3 moveDir, GLfloat dt)
 {
     position = position + moveDir * moveSpeed * dt;

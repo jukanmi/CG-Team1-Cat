@@ -28,10 +28,17 @@ static const AnimalEntry ANIMAL_LIST[] = {
 
 bool Scene::init()
 {
-	if (!createPlaneMesh(FLOOR_SIZE, FLOOR_SIZE, floor))
+	if (!createPlaneMesh(FLOOR_SIZE, FLOOR_SIZE, floor)) // 바닥 생성
 		return false;
-	floor.segColor = glm::vec3(0.35f, 0.55f, 0.25f); // 풀밭 색
 
+	floor.segColor = glm::vec3(0.28f, 0.24f, 0.14f); // 바닥 색 >> 현수: 이제 풀밭이 아니라 바닥이라 흙 색깔로 바꿈
+
+	GrassParams p;
+	// createPlaneMesh에 쓰인 width와 depth 맞춰줘야됨
+	p.planeWidth = FLOOR_SIZE;
+	p.planeDepth = FLOOR_SIZE;
+	if (!grass.generate(p)) // 풀밭 생성
+		return false;
 
 	// 동물 로드: 실패한 모델은 경고만 하고 건너뜀 (씬 전체는 계속 뜨게)
 	animals.clear();
@@ -73,6 +80,18 @@ bool Scene::init()
 			fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3( half, 0, t)) * S);
 		}
 	}
+
+	// 배치가 끝난 뒤 트리 구축: 동물마다 삼각형 BVH(로컬, 1번만) → TransformNode → 루트 BvhNode
+	std::vector<std::shared_ptr<bvh::Surface>> instances;
+	for (size_t i = 0; i < animals.size(); i++) {
+		Animal& a = animals[i];
+		std::shared_ptr<bvh::BvhNode> mesh = bvh::buildMeshBVH(a.model);
+		if (!mesh) continue; // 삼각형 없는 모델은 피킹 대상에서 제외
+		a.node = std::make_shared<bvh::TransformNode>(
+			mesh, a.model.transform, (int)i);
+		instances.push_back(a.node);
+	}
+	bvhRoot = bvh::BvhNode::create(instances);
 
 	std::cout << "Scene: " << animals.size() << " animals, " << fenceTransforms.size() << " fence segments\n";
 	return true;
@@ -128,6 +147,7 @@ void Scene::draw(const ShaderProgram& shader)
 	shader.setInt("highlight", 0);
 
 	floor.render(shader);
+	grass.draw(shader); // 풀밭 그리기
 
 	// 울타리: 같은 모델을 칸마다 transform만 바꿔 그림
 	for (const glm::mat4& xf : fenceTransforms) {
@@ -143,4 +163,16 @@ void Scene::draw(const ShaderProgram& shader)
 		a.model.draw(shader);
 		shader.setInt("highlight", 0);
 	}
+}
+
+int Scene::pick(const glm::vec3& origin, const glm::vec3& dir) const
+{
+	if (!bvhRoot) return -1;
+
+	bvh::Ray ray{origin, dir};
+
+	bvh::HitRecord rec;
+	if (!bvhRoot->hit(ray, 0.0f, FLT_MAX, rec))
+		return -1;
+	return rec.id;
 }
