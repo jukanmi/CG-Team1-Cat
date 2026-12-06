@@ -146,7 +146,8 @@ void Grass::initInstancing()
 }
 
 // draw(): 풀 전용 셰이더에 카메라, 조명, 그림자 uniform 넘기고 인스턴싱으로 한번에 그림
-void Grass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3 viewPos, const glm::mat4& lightSpaceMatrix, const DirLight& light)
+void Grass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3 viewPos,
+	const glm::mat4& lightSpaceMatrix, const DirLight& light, float time)
 {
 	shader.use();
 	shader.setMat4("view", view);
@@ -161,6 +162,7 @@ void Grass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::
 	shader.setInt("shadowMap", 1);
 	shader.setVec3("segColor", glm::vec3(0.35f, 0.55f, 0.25f));
 	shader.setFloat("bladeBaseWidth", bladeBaseWidth);
+	shader.setFloat("time", time);
 	glBindVertexArray(vao);
 	glDrawElementsInstanced(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0, instanceCount);
 	glBindVertexArray(0);

@@ -21,7 +21,7 @@ struct GrassParams
 {
 	float planeWidth = 40.0f;
 	float planeDepth = 40.0f;
-	int bladeCount = 20000;
+	int bladeCount = 500000;
 	float bladeBaseWidth = 0.03f;
 	int segments = 6;
 	float minH = 0.15f;
@@ -67,7 +67,8 @@ public:
 	ShaderProgram shader;
 	float bladeBaseWidth;
 	bool generate(const GrassParams& params);
-	void draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3 viewPos, const glm::mat4& lightSpaceMatrix, const DirLight& light);
+	void draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3 viewPos,
+		const glm::mat4& lightSpaceMatrix, const DirLight& light, float time);
 private:
 	void buildBasicBlade(int segments);
 	void initInstancing();
