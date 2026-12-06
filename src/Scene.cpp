@@ -112,7 +112,6 @@ void Scene::draw(const ShaderProgram& shader)
 	shader.setInt("highlight", 0);
 
 	floor.render(shader);
-	grass.draw(shader); // 풀밭 그리기
 
 	for (size_t i = 0; i < animals.size(); i++) {
 		Animal& a = animals[i];

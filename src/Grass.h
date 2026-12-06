@@ -2,9 +2,10 @@
 
 // [역할] Grass: 풀잎을 절차적으로 수천개 만들어 풀밭 하나를 만들어냄
 // 절차적 풀밭
-// >> 현수: 풀잎마다 TriMesh -> drawcall 성능 이슈 우려되어 TriMesh 하나로 모든 풀잎으로 변경
+// 풀잎 메쉬 하나 만들고 인스턴싱으로 풀밭 채워나가기. 베지에곡선 계산은 정점 셰이더에서 함.
 
 #include <Geometry.h>
+#include "ShaderProgram.h"
 
 /*
  *GrassParams: 풀밭을 만들 때 쓸 설정값
@@ -29,19 +30,45 @@ struct GrassParams
 	unsigned seed = 42;
 };
 
-// Grass: 풀밭 메쉬
-// - generate() / draw(): Scene에서 호출될 함수
-// >> + addBlade() 추가
-// - 모든 풀잎을 TriMesh 하나에 합쳐 glDrawElements 1번(phong 셰이더)
-// - 바람 흔들림은 셰이더에서 time uniform으로(예정)
-// - 풀잎 하나를 코드로 생성 (중심에 베지에곡선 후 폭 조절로 끝으로 갈수록 가늘어지는 풀잎)
-// - 수천 개 위치/회전/높이/휘는정도를 격자에 맞춰 랜덤 생성
+// GrassInstance: 각각의 풀잎이 갖고 있는 정보
+// 위치, 회전각도(라디안), 높이, 휘는 정도
+struct GrassInstance
+{
+	glm::vec3 pos;
+	float angle;
+	float h;
+	float lean;
+};
+
+// 풀 전용 셰이더를 위한 조명 전방선언
+struct DirLight;
+
+// Grass: 인스턴싱 풀밭
+// 베지에곡선, 폭, 회전은 grass.vert에서 계산
+// 그림자는 받기만 함 (섀도 패스에서 제외)
+// 바람 흔들림은 셰이더에서 time uniform으로(예정)
+// - generate(): 기본 풀잎 1개(u, t 정점) + 풀잎별 인스턴스(위치, 회전, 높이, 휨) 생성 후 gpu 업로드
+// - draw(): 전용셰이더(shaders/grass.vert/frag)로 glDrawElementsInstanced 1번
+// - vector<GrassInstance> instances: 풀잎들 인스턴스 담고있음
+// - vector<vec2> basicVertices: 기본 풀잎의 정점 위치를 담고있음
+// - vector<unsigned int> basicIndices: 기본 풀잎의 인덱스 정보를 담고있음
+// - GLuint vao, vbo, instanceVBO, ebo: 기본풀잎버퍼, 인스턴스버퍼, 인덱스버퍼
+// - ShaderProgram shader: 풀잎 전용 셰이더
+// - bladeBaseWidth: 풀잎 밑동 폭
+
 class Grass
 {
 public:
-	TriMesh mesh;
+	std::vector<GrassInstance> instances;
+	std::vector<glm::vec2> basicVertices;
+	std::vector<unsigned int> basicIndices;
+	GLuint vao = 0, vbo = 0, instanceVBO = 0, ebo = 0;
+	int indexCount = 0, instanceCount = 0;
+	ShaderProgram shader;
+	float bladeBaseWidth;
 	bool generate(const GrassParams& params);
-	void draw(const ShaderProgram& shader);
+	void draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3 viewPos, const glm::mat4& lightSpaceMatrix, const DirLight& light);
 private:
-	void addBlade(const glm::mat4& model, float baseWidth, float h, float lean, int segments);
+	void buildBasicBlade(int segments);
+	void initInstancing();
 };

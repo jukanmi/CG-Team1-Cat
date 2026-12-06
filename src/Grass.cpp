@@ -2,16 +2,24 @@
 
 #include "Grass.h"
 #include <random>
+#include <cstddef>
+#include "Scene.h"
 
 // Grass.h 선언의 구현
 
+// random(float left, float right): left ~ right 사이의 난수 생성
+// GrassParam의 seed를 시드값으로 한 rng 사용
 static float random(std::mt19937& rng, float left, float right)
 {
 	return std::uniform_real_distribution<float>(left, right)(rng);
 }
 
+// generate(): params의 정보를 기반으로 기본 풀잎 메쉬와 인스턴스 데이터 생성 후 vao/vbo에 올림
 bool Grass::generate(const GrassParams& params)
 {
+	if (!shader.initShader("shaders/grass.vert", "shaders/grass.frag"))
+		return false;
+
 	// planeWidth * planeDepth 크기 풀밭에 풀 bladeCount만큼 심을 때 격자 개수
 	int cols = (int)glm::ceil(glm::sqrt(params.bladeCount * (float)params.planeWidth / params.planeDepth));
 	int rows = (int)glm::ceil((float)params.bladeCount / cols);
@@ -20,20 +28,19 @@ bool Grass::generate(const GrassParams& params)
 
 	// 초기화
 	std::mt19937 rng(params.seed);
-	mesh.vertices.clear();
-	mesh.vertices.reserve(actualBladeNum * (params.segments + 1) * 2);
-	mesh.normals.clear();
-	mesh.normals.reserve(actualBladeNum * (params.segments + 1) * 2);
-	mesh.texCoords.clear();
-	mesh.texCoords.reserve(actualBladeNum * (params.segments + 1) * 2);
-	mesh.indices.clear();
-	mesh.indices.reserve(actualBladeNum * params.segments * 6);
+	instances.clear();
+	instances.reserve(actualBladeNum);
 
 	// 격자 하나 크기
 	float cellX = params.planeWidth / cols;
 	float cellZ = params.planeDepth / rows;
 
-	// 풀잎 rows * cols ~= bladeCount만큼 만들기
+	bladeBaseWidth = params.bladeBaseWidth;
+
+	// 풀잎메쉬 하나 만들기
+	buildBasicBlade(params.segments);
+
+	// 풀잎 인스턴스 rows * cols ~= bladeCount만큼 만들기
 	for (int r = 0; r < rows; r++)
 	{
 		for (int c = 0; c < cols; c++)
@@ -50,71 +57,111 @@ bool Grass::generate(const GrassParams& params)
 			// 회전각도 랜덤
 			float theta = random(rng, 0.0f, glm::two_pi<float>());
 
-			// 위치 * 회전 적용
-			glm::mat4 model = glm::translate(glm::mat4(1.0f), glm::vec3(x, 0.0f, z))
-				* glm::rotate(glm::mat4(1.0f), theta, glm::vec3(0.0f, 1.0f, 0.0f));
-
-			// 풀잎만들기
-			addBlade(model, params.bladeBaseWidth, h, lean, params.segments);
+			// >> 풀잎 정보 저장하기
+			instances.push_back({ glm::vec3(x, 0.0f, z), theta, h, lean });
 		}
 	}
-	mesh.initGL();
-	mesh.segColor = glm::vec3(0.35f, 0.55f, 0.25f);
+
+	// 만들어진 메쉬랑 인스턴스 적용하기
+	initInstancing();
+
 	return true;
 }
 
-void Grass::addBlade(const glm::mat4& model, float baseWidth, float h, float lean, int segments)
+// buildBasicBlade(): 2차베지에곡선 중심으로 왼쪽/오른쪽으로 확장된 풀잎 1개의 메쉬를 만듦
+// 실제 베지에곡선 계산은 셰이더에서 하고 여기서는 왼쪽과 오른쪽 정점의 정보만을 저장
+// segments: 디테일레벨, 베지에곡선에서 몇개의 C(t)를 구할건지
+void Grass::buildBasicBlade(int segments)
 {
-	unsigned int base = (unsigned int)mesh.vertices.size();
+	// 초기화
+	basicVertices.clear();
+	basicIndices.clear();
 
 	float segmentLength = 1.0f / segments;
 
-	// p0 ~ p2: 2차 베지에곡선 컨트롤포인트 밑둥 ~ 풀잎끝
-	glm::vec3 p0 = glm::vec3(0.0f, 0.0f, 0.0f);
-	glm::vec3 p1 = glm::vec3(0.0f, h * 0.7f, lean * 0.2f);
-	glm::vec3 p2 = glm::vec3(0.0f, h * 0.95f, lean);
-	glm::vec3 side = glm::vec3(1.0f, 0.0f, 0.0f);
-
-	// 중간점 C(t)를 segments개 만큼 만들기
+	// segments만큼 정점 정보 만들어서 저장하기
 	for (int i = 0; i <= segments; i++)
 	{
-		float t1 = segmentLength * i;
-		float t2 = t1 * t1;
-		// t = 0 ~ 1일 때 위치와 접선 구하기
-		glm::vec3 center = (1.0f - 2 * t1 + t2) * p0 + (2 * t1 - 2 * t2) * p1 + t2 * p2;
-		glm::vec3 tangent = (2 - 2 * t1) * (p1 - p0) + 2 * t1 * (p2 - p1);
-
-		// 접선과 폭 방향 측면의 외적으로 법선 구하기
-		glm::vec3 normal = glm::normalize(glm::cross(side, glm::normalize(tangent)));
-		normal = glm::normalize(glm::mix(normal, glm::vec3(0.0f, 1.0f, 0.0f), 0.5f));
-
-		// t = 0 ~ 1일 때 풀잎 폭 구하기
-		float w = baseWidth * (1.0f - t1);
+		float t = segmentLength * i;
 
 		// 왼쪽 정점
-		glm::vec3 left = center - side * w / 2.0f;
-		mesh.vertices.push_back(model * glm::vec4(left, 1.0f));
-		mesh.normals.push_back(glm::mat3(model) * normal);
-		mesh.texCoords.push_back(glm::vec2(0.0f, t1));
+		basicVertices.push_back(glm::vec2(0.0f, t));
 
 		// 오른쪽 정점
-		glm::vec3 right = center + side * w / 2.0f;
-		mesh.vertices.push_back(model * glm::vec4(right, 1.0f));
-		mesh.normals.push_back(glm::mat3(model) * normal);
-		mesh.texCoords.push_back(glm::vec2(1.0f, t1));
+		basicVertices.push_back(glm::vec2(1.0f, t));
 	}
 
+	// indices 정점 채우기
 	for (int s = 0; s < segments; s++)
 	{
-		unsigned int a = base + 2 * s;
+		unsigned int a = 2 * s;
 		unsigned int b = a + 1;
 		unsigned int c = a + 2;
 		unsigned int d = a + 3;
-		mesh.indices.insert(mesh.indices.end(), { a, b, d, d, c, a });
+		basicIndices.insert(basicIndices.end(), { a, b, d, d, c, a });
 	}
 }
 
-void Grass::draw(const ShaderProgram& shader)
+// initInstancing(): 풀잎용 vao, vbo, instanceVBO, ebo 바인딩
+void Grass::initInstancing()
 {
-	mesh.render(shader);
+	// 생성
+	glGenVertexArrays(1, &vao);
+	glGenBuffers(1, &vbo);
+	glGenBuffers(1, &instanceVBO);
+	glGenBuffers(1, &ebo);
+
+	// vao 바인드
+	glBindVertexArray(vao);
+
+	// 기본 풀잎 하나 정보
+	glBindBuffer(GL_ARRAY_BUFFER, vbo);
+	glBufferData(GL_ARRAY_BUFFER, basicVertices.size() * sizeof(glm::vec2), basicVertices.data(), GL_STATIC_DRAW);
+	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(glm::vec2), 0);
+	glEnableVertexAttribArray(0);
+
+	// 인스턴스 데이터
+	glBindBuffer(GL_ARRAY_BUFFER, instanceVBO);
+	glBufferData(GL_ARRAY_BUFFER, instances.size() * sizeof(GrassInstance), instances.data(), GL_STATIC_DRAW);
+
+	//location 1
+	glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(GrassInstance), (void *)offsetof(GrassInstance, pos));
+	glEnableVertexAttribArray(1);
+	glVertexAttribDivisor(1, 1);
+
+	// location 2
+	glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(GrassInstance), (void*)offsetof(GrassInstance, h));
+	glEnableVertexAttribArray(2);
+	glVertexAttribDivisor(2, 1);
+
+	// 인덱스 정보
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo);
+	glBufferData(GL_ELEMENT_ARRAY_BUFFER, basicIndices.size() * sizeof(unsigned int), basicIndices.data(), GL_STATIC_DRAW);
+
+	// 언바인드
+	glBindVertexArray(0);
+
+	indexCount = (int)basicIndices.size();
+	instanceCount = (int)instances.size();
+}
+
+// draw(): 풀 전용 셰이더에 카메라, 조명, 그림자 uniform 넘기고 인스턴싱으로 한번에 그림
+void Grass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::vec3 viewPos, const glm::mat4& lightSpaceMatrix, const DirLight& light)
+{
+	shader.use();
+	shader.setMat4("view", view);
+	shader.setMat4("projection", projection);
+	shader.setVec3("viewPos", viewPos);
+	shader.setMat4("lightSpaceMatrix", lightSpaceMatrix);
+	shader.setVec3("lightDir", light.dir);
+	shader.setVec3("lightColor", light.color);
+	shader.setFloat("lightIntensity", light.intensity);
+	shader.setInt("lightOn", light.on);
+	shader.setInt("shadowOn", light.shadow);
+	shader.setInt("shadowMap", 1);
+	shader.setVec3("segColor", glm::vec3(0.35f, 0.55f, 0.25f));
+	shader.setFloat("bladeBaseWidth", bladeBaseWidth);
+	glBindVertexArray(vao);
+	glDrawElementsInstanced(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0, instanceCount);
+	glBindVertexArray(0);
 }

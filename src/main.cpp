@@ -94,6 +94,7 @@ void display()
     shadowMap.bind(1);
     shader.setInt("shadowMap", 1);
     scene.draw(shader);
+    scene.grass.draw(view, camera.getProjMatrix(), glm::vec3(glm::inverse(view)[3]), shadowMap.lightSpaceMatrix, scene.light);
 }
 
 int main(int argc, char **argv)
