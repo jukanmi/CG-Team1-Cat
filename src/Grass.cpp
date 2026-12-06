@@ -115,7 +115,7 @@ bool Grass::generate(const GrassParams& params)
 	}
 
 	// 청크번호대로 정렬된 인스턴스 집어넣기
-	float margin = params.maxH * params.maxLean + MAX_WIND_STRENGTH + bladeBaseWidth / 2.0f;
+	float margin = params.maxH * params.maxLean + MAX_WIND_STRENGTH * params.maxH + bladeBaseWidth / 2.0f;
 	for (int i = 0; i < chunkInstances.size(); i++)
 	{
 		int cx = i % chunkCols;
@@ -276,6 +276,5 @@ void Grass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::
 		drawChunks++;
 		drawBlades += drawNum;
 	}
-	//printf("%d %d\n", drawChunks, drawBlades);
 	glBindVertexArray(0);
 }

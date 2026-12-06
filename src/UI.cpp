@@ -95,6 +95,22 @@ static void animalSection(Scene& scene, ArcballCamera& arcball)
     ImGui::TextDisabled("동물 드래그: 회전 · 휠: 확대/축소 · ESC: 선택 해제");
 }
 
+// 풀밭 관련 UI. 바람 방향, 세기, 풀잎 색깔, LOD
+static void grassSection(Scene& scene)
+{
+    if (!ImGui::CollapsingHeader("풀밭")) return;
+    Grass& g = scene.grass;
+    ImGui::SliderAngle("바람 방향", &g.windAngle);
+    ImGui::SliderFloat("바람 빠르기", &g.windSpeed, 0.0f, 10.0f);
+    ImGui::SliderFloat("바람 파장 길이", &g.windWaveLength, 0.5f, 10.0f);
+    ImGui::SliderFloat("바람 세기", &g.windStrength, 0.0f, MAX_WIND_STRENGTH);
+    ImGui::ColorEdit3("풀 색", &g.grassColor.x);
+    ImGui::SliderFloat("LOD 시작 거리", &g.lodNear, 0.0f, 15.0f);
+    ImGui::SliderFloat("LOD 최대 거리", &g.lodFar, 16.0f, 40.0f);
+    ImGui::SliderFloat("LOD 최소 비율", &g.lodMinRatio, 0.0f, 1.0f);
+    ImGui::Text("청크 %d / 풀잎 %d", g.drawChunks, g.drawBlades);
+}
+
 void drawPanels(Scene& scene, ArcballCamera& arcball)
 {
     ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
@@ -103,6 +119,7 @@ void drawPanels(Scene& scene, ArcballCamera& arcball)
     lightSection(scene);
     renderSection(scene);
     animalSection(scene, arcball);
+    grassSection(scene);
     ImGui::Separator();
     ImGui::TextDisabled("Tab: 마우스 커서 / 1인칭 전환");
     ImGui::End();
