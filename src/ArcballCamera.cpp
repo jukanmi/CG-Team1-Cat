@@ -1,6 +1,7 @@
 // [역할] ArcballCamera: 선택한 동물을 마우스 드래그로 회전·확대해 보는 시점을 제공한다
 
 #include "ArcballCamera.h"
+#include "FirstPersonCamera.h"
 
 #include <cmath>
 #include <glm/gtc/type_ptr.hpp>
@@ -50,9 +51,12 @@ bool ArcballCamera::syncBVH(Animal& animal, const glm::mat4& oldTransform, const
 
     animalBVH->refit(); // BVH가 model.transform을 직접 읽으므로 박스만 다시 계산하면 됨
 
-    // 다른 동물 + 지형(바닥 등)과 닿으면 충돌
+    // 다른 동물 + 지형(바닥 등) + 플레이어와 닿으면 충돌
+    // 플레이어 박스는 이동 시 이미 아무것과도 안 겹치게 유지됨 → 지금 겹치면 방금 움직인 동물 때문
     int i = animalBVH->indexOf(&animal.model);
-    if (i < 0 || !animalBVH->collides(i))
+    bool hit = (i >= 0 && animalBVH->collides(i))
+            || (player && animalBVH->collides(player->playerBox()));
+    if (!hit)
         return true;
 
     // 충돌 → 변경 취소

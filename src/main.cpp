@@ -63,6 +63,7 @@ bool init()
     camera.aspect = (GLfloat)SCR_WIDTH / (GLfloat)SCR_HEIGHT;
     camera.zFar = 100.0f; // 바닥 40x40이 잘리지 않게
     camera.collisionBVH = &scene.animalBVH; // 동물과 닿으면 이동 취소 (camera 재생성 뒤에 넣어야 함)
+    arcball.player = &camera;               // 동물 조작 중 플레이어와 겹치면 취소
 
     glEnable(GL_DEPTH_TEST);
     glClearColor(0.5f, 0.7f, 0.9f, 1.0f);

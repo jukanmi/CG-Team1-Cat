@@ -7,6 +7,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <Model.h>
 
+class FirstPersonCamera;
+
 // Camera-related parameters + arcball control
 class ArcballCamera
 {
@@ -31,6 +33,7 @@ private:
 public:
     // Scene::init() 뒤에 &scene.animalBVH를 넣어 줄 것. nullptr이면 refit 생략
     bvh::BVH* animalBVH = nullptr; // Scene이 소유, 여기선 가리키기만 함 (delete 금지)
+    const FirstPersonCamera* player = nullptr; // 동물이 플레이어 박스와 겹치면 조작 취소. nullptr이면 검사 생략
 
     // 선택한 동물 조작. 구현은 BVH/Picking 연결 후
     // prevMouse, curMouse: 이전/현재 커서 픽셀 좌표 (드래그 한 프레임분)
