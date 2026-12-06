@@ -103,6 +103,8 @@ bool Grass::generate(const GrassParams& params)
 			float x = -params.planeWidth / 2.0f + (c + 0.5f) * cellX + random(rng, -cellX / 2.0f, cellX / 2.0f);
 			float z = -params.planeDepth / 2.0f + (r + 0.5f) * cellZ + random(rng, -cellZ / 2.0f, cellZ / 2.0f);
 
+			if (glm::abs(x) < params.riverHalfWidth) continue; // 강 구간은 풀 없음
+
 			// 회전각도 랜덤
 			float theta = random(rng, 0.0f, glm::two_pi<float>());
 

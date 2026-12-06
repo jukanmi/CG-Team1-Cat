@@ -21,6 +21,7 @@ struct GrassParams
 {
 	float planeWidth = 40.0f;
 	float planeDepth = 40.0f;
+	float riverHalfWidth = 0.0f; // |x| < 이 값인 띠에는 풀을 안 심음 (강)
 	int bladeCount = 500000;
 	float bladeBaseWidth = 0.03f;
 	int segments = 6;

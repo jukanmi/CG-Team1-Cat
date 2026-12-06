@@ -26,8 +26,8 @@ uniform sampler2DShadow shadowMap;
 uniform int shadowOn;
 
 const float ambient = 0.25;
-const float specStrength = 0.3;
-const float shininess = 32.0;
+uniform float specStrength;  // 스펙큘러 세기 (강물은 크게)
+uniform float shininess;
 
 float computeShadow(vec3 N, vec3 L)
 {
