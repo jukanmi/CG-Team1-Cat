@@ -1,6 +1,7 @@
 // [역할] ArcballCamera: 선택한 동물을 마우스 드래그로 회전·확대해 보는 시점을 제공한다
 
 #include "ArcballCamera.h"
+#include "FirstPersonCamera.h"
 
 #include <cmath>
 #include <glm/gtc/type_ptr.hpp>
@@ -43,12 +44,26 @@ glm::vec3 ArcballCamera::mapToSphere(float x, float y, int width, int height) co
     return glm::normalize(glm::vec3(nx, ny, 0.0f));
 }
 
-void ArcballCamera::syncBVH(Animal& animal)
+bool ArcballCamera::syncBVH(Animal& animal, const glm::mat4& oldTransform, const glm::vec3& oldPosition)
 {
-    if (animal.node)
-        animal.node->setTransform(animal.model.transform);
-    if (bvhRoot)
-        bvhRoot->refit();
+    if (!animalBVH)
+        return true;
+
+    animalBVH->refit(); // BVH가 model.transform을 직접 읽으므로 박스만 다시 계산하면 됨
+
+    // 다른 동물 + 지형(바닥 등) + 플레이어와 닿으면 충돌
+    // 플레이어 박스는 이동 시 이미 아무것과도 안 겹치게 유지됨 → 지금 겹치면 방금 움직인 동물 때문
+    int i = animalBVH->indexOf(&animal.model);
+    bool hit = (i >= 0 && animalBVH->collides(i))
+            || (player && animalBVH->collides(player->playerBox()));
+    if (!hit)
+        return true;
+
+    // 충돌 → 변경 취소
+    animal.model.transform = oldTransform;
+    animal.position = oldPosition;
+    animalBVH->refit();
+    return false;
 }
 
 // transform = T(position) * R * S 구조라고 가정. 회전·확대는 position(동물 발밑)을 중심으로
@@ -74,15 +89,18 @@ void ArcballCamera::rotate(Animal& animal, const glm::vec2& prevMouse, const glm
 
 void ArcballCamera::rotateBy(Animal& animal, const glm::quat& delta)
 {
+    glm::mat4 oldTransform = animal.model.transform;
     animal.model.transform = aroundPivot(animal.position, glm::mat4_cast(delta)) * animal.model.transform;
-    syncBVH(animal);
+    syncBVH(animal, oldTransform, animal.position);
 }
 
 void ArcballCamera::move(Animal& animal, const glm::vec3& delta)
 {
+    glm::mat4 oldTransform = animal.model.transform;
+    glm::vec3 oldPosition = animal.position;
     animal.position += delta;
     animal.model.transform = glm::translate(glm::mat4(1.0f), delta) * animal.model.transform;
-    syncBVH(animal);
+    syncBVH(animal, oldTransform, oldPosition);
 }
 
 void ArcballCamera::zoom(Animal& animal, float delta)
@@ -94,6 +112,7 @@ void ArcballCamera::zoom(Animal& animal, float delta)
     float next = glm::clamp(cur * std::exp(delta * STEP), MIN_SCALE, MAX_SCALE);
 
     glm::mat4 s = glm::scale(glm::mat4(1.0f), glm::vec3(next / cur));
+    glm::mat4 oldTransform = animal.model.transform;
     animal.model.transform = aroundPivot(animal.position, s) * animal.model.transform;
-    syncBVH(animal);
+    syncBVH(animal, oldTransform, animal.position);
 }
