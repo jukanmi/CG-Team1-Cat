@@ -12,6 +12,10 @@ static const float ANIMAL_SCALE = 1.5f;   // Model은 가장 긴 변 = 1로 정�
 static const float SPACING = 3.0f;        // 전시대 간격 (x축)
 static const float ROW_Z = -4.0f;         // 전시대 줄의 z 위치
 
+// 울타리: fence.obj는 정규화 후 길이(가장 긴 변) = 1, 길이 방향 = z축
+static const float FENCE_TARGET_LEN = 2.0f; // 울타리 한 칸의 목표 길이 (실제 길이는 변에 딱 맞게 조정)
+static const float FENCE_AREA = 30.0f;      // 울타리로 두르는 정사각형 한 변 (바닥 40보다 작게 → 그림자가 바닥 안에 떨어짐)
+
 // 전시할 동물 목록. 에셋 추가 시 여기에 한 줄씩
 struct AnimalEntry { const char* path; const char* name; const char* info; };
 static const AnimalEntry ANIMAL_LIST[] = {
@@ -49,7 +53,28 @@ bool Scene::init()
 			* glm::scale(glm::mat4(1.0f), glm::vec3(ANIMAL_SCALE));
 	}
 
-	std::cout << "Scene: " << animals.size() << " animals\n";
+	// 바닥 중앙 FENCE_AREA x FENCE_AREA 테두리를 따라 울타리 한 바퀴
+	fenceTransforms.clear();
+	if (fence.load("assets/models/fence.obj")) {
+		const float half = 0.5f * FENCE_AREA;                         // 울타리 사각형의 반 변
+		const float side = 2.0f * half;
+		const int count = glm::max(1, (int)glm::round(side / FENCE_TARGET_LEN)); // 한 변의 칸 수
+		const float len = side / count;                               // 칸 길이 = 변에 빈틈없이 맞춤
+		const glm::mat4 S = glm::scale(glm::mat4(1.0f), glm::vec3(len));
+		const glm::mat4 R90 = glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(0, 1, 0)); // z방향 → x방향
+
+		for (int k = 0; k < count; k++) {
+			float t = -half + len * (k + 0.5f); // 칸 중심의 변 위 좌표
+			// 앞/뒤 변 (x방향으로 뻗음)
+			fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(t, 0, -half)) * R90 * S);
+			fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(t, 0,  half)) * R90 * S);
+			// 왼/오른 변 (z방향으로 뻗음)
+			fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3(-half, 0, t)) * S);
+			fenceTransforms.push_back(glm::translate(glm::mat4(1.0f), glm::vec3( half, 0, t)) * S);
+		}
+	}
+
+	std::cout << "Scene: " << animals.size() << " animals, " << fenceTransforms.size() << " fence segments\n";
 	return true;
 }
 
@@ -72,7 +97,17 @@ void Scene::computeBounds(glm::vec3& casterMin, glm::vec3& casterMax,
 			casterMax = glm::max(casterMax, p);
 		}
 	}
-	if (animals.empty()) {
+	for (const glm::mat4& xf : fenceTransforms) {
+		const glm::vec3& lo = fence.bboxMin;
+		const glm::vec3& hi = fence.bboxMax;
+		for (int i = 0; i < 8; i++) {
+			glm::vec3 c((i & 1) ? hi.x : lo.x, (i & 2) ? hi.y : lo.y, (i & 4) ? hi.z : lo.z);
+			glm::vec3 p = glm::vec3(xf * glm::vec4(c, 1.0f));
+			casterMin = glm::min(casterMin, p);
+			casterMax = glm::max(casterMax, p);
+		}
+	}
+	if (animals.empty() && fenceTransforms.empty()) {
 		casterMin = sceneMin;
 		casterMax = sceneMax;
 	}
@@ -93,6 +128,12 @@ void Scene::draw(const ShaderProgram& shader)
 	shader.setInt("highlight", 0);
 
 	floor.render(shader);
+
+	// 울타리: 같은 모델을 칸마다 transform만 바꿔 그림
+	for (const glm::mat4& xf : fenceTransforms) {
+		fence.transform = xf;
+		fence.draw(shader);
+	}
 
 	for (size_t i = 0; i < animals.size(); i++) {
 		Animal& a = animals[i];

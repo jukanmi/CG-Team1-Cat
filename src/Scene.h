@@ -27,6 +27,8 @@ class Scene
 public:
 	TriMesh floor;
 	std::vector<Animal> animals;
+	Model fence;                           // 울타리 모델 (한 번만 로드, 변환만 바꿔 여러 번 그림)
+	std::vector<glm::mat4> fenceTransforms; // 울타리 한 칸(segment)마다의 배치 행렬
 	DirLight light;
 	int selected = -1;           // 선택된 동물 인덱스 (-1 = 없음), Picking이 설정
 
