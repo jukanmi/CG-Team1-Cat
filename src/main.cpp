@@ -93,7 +93,9 @@ void display()
     shader.setMat4("lightSpaceMatrix", shadowMap.lightSpaceMatrix);
     shadowMap.bind(1);
     shader.setInt("shadowMap", 1);
+    if (scene.wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     scene.draw(shader);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 }
 
 int main(int argc, char **argv)
@@ -196,6 +198,8 @@ void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, in
         if (cursorFree) setCursorFree(window, false); // 선택 해제 + 1인칭 복귀
         else glfwSetWindowShouldClose(window, true);
     }
+    if (action == GLFW_PRESS && key == GLFW_KEY_TAB)
+        setCursorFree(window, !cursorFree);
 }
 
 void mouse_button_callback(GLFWwindow *window, int button, int action, int mods)
