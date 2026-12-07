@@ -60,8 +60,37 @@ static void lightSection(Scene& scene)
     ImGui::BeginDisabled(!L.on);
     ImGui::ColorEdit3("색상", &L.color.x);
     ImGui::SliderFloat("세기", &L.intensity, 0.0f, 3.0f, "%.2f");
+
+    glm::vec3 toSun = -glm::normalize(L.dir);
+    float elev = glm::degrees(asinf(glm::clamp(toSun.y, -1.0f, 1.0f)));
+    float azim = glm::degrees(atan2f(toSun.z, toSun.x));
+    bool changed = ImGui::SliderFloat("빛 방위각", &azim, -180.0f, 180.0f, "%.0f°");
+    changed |= ImGui::SliderFloat("빛 고도", &elev, 5.0f, 90.0f, "%.0f°");
+    if (changed) {
+        float e = glm::radians(elev), a = glm::radians(azim);
+        L.dir = -glm::vec3(cosf(e) * cosf(a), sinf(e), cosf(e) * sinf(a));
+    }
+
     ImGui::Checkbox("그림자", &L.shadow);
     ImGui::EndDisabled();
+}
+
+static void skySection(Scene& scene)
+{
+    if (!ImGui::CollapsingHeader("하늘", ImGuiTreeNodeFlags_DefaultOpen)) return;
+    ImGui::ColorEdit3("하늘색", &scene.skyColor.x);
+}
+
+static void cameraSection(FirstPersonCamera& camera)
+{
+    if (!ImGui::CollapsingHeader("카메라", ImGuiTreeNodeFlags_DefaultOpen)) return;
+    bool fly = camera.isFlying();
+    if (ImGui::Checkbox("비행 모드 (F)", &fly))
+        camera.setFlying(fly);
+    ImGui::BeginDisabled(!fly);
+    ImGui::SliderFloat("비행 속도 배율", &camera.flySpeed, 0.5f, 5.0f, "%.1f");
+    ImGui::EndDisabled();
+    ImGui::TextDisabled("Space: 위 · Ctrl: 아래 · Shift: 빠르게");
 }
 
 static void renderSection(Scene& scene)
@@ -111,12 +140,14 @@ static void grassSection(Scene& scene)
     ImGui::Text("청크 %d / 풀잎 %d", g.drawChunks, g.drawBlades);
 }
 
-void drawPanels(Scene& scene, ArcballCamera& arcball)
+void drawPanels(Scene& scene, ArcballCamera& arcball, FirstPersonCamera& camera)
 {
     ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(320, 0), ImGuiCond_FirstUseEver);
     ImGui::Begin("Museum");
     lightSection(scene);
+    skySection(scene);
+    cameraSection(camera);
     renderSection(scene);
     animalSection(scene, arcball);
     grassSection(scene);

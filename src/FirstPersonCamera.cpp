@@ -17,6 +17,26 @@ void FirstPersonCamera::processKeyboard(GLFWwindow* window, GLfloat dt)
         dir += glm::vec3(0.0f, 0.0f, -1.0f);
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
         dir += glm::vec3(1.0f, 0.0f, 0.0f);
+
+    if (flying) {
+        GLfloat up = 0.0f;
+        if (glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS) up += 1.0f;
+        if (glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS) up -= 1.0f;
+        GLfloat boost = (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS) ? 3.0f : 1.0f;
+
+        glm::vec3 moveDir(0.0f);
+        if (dir != glm::vec3(0.0f)) {
+            dir = glm::normalize(dir);
+            moveDir += dir.x * glm::normalize(glm::cross(front, glm::vec3(0.0f, 1.0f, 0.0f)));
+            moveDir += dir.z * glm::normalize(glm::vec3(front.x, 0.0f, front.z));
+        }
+        moveDir.y += up;
+        if (moveDir != glm::vec3(0.0f)) {
+            position += moveDir * moveSpeed * flySpeed * boost * dt;
+            position.y = glm::max(position.y, 0.3f);
+        }
+        return;
+    }
    
     // 실제로 입력 있으면 처리
     if (dir != glm::vec3(0.0f, 0.0f, 0.0f))
@@ -99,6 +119,14 @@ void FirstPersonCamera::move(glm::vec3 moveDir, GLfloat dt)
     // 동물과 닿으면 이번 이동 취소
     if (collisionBVH && collisionBVH->collides(playerBox()))
         position = oldPosition;
+}
+
+void FirstPersonCamera::setFlying(bool on)
+{
+    if (on == flying) return;
+    if (on) walkY = position.y;
+    else position.y = walkY;
+    flying = on;
 }
 
 void FirstPersonCamera::look()

@@ -183,6 +183,7 @@ int main(int argc, char **argv)
     glfwGetCursorPos(window, &prevXPos, &prevYPos);
 
     while (!glfwWindowShouldClose(window)) {
+        glClearColor(scene.skyColor.r, scene.skyColor.g, scene.skyColor.b, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         // 매 프레임 dt 구하기
@@ -229,7 +230,7 @@ int main(int argc, char **argv)
         
 
         UI::beginFrame();
-        UI::drawPanels(scene, arcball);
+        UI::drawPanels(scene, arcball, camera);
         UI::endFrame();
 
         glfwSwapBuffers(window);
@@ -265,6 +266,8 @@ void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, in
         if (cursorFree) setCursorFree(window, false); // 선택 해제 + 1인칭 복귀
         else glfwSetWindowShouldClose(window, true);
     }
+    if (action == GLFW_PRESS && key == GLFW_KEY_F && !ImGui::GetIO().WantCaptureKeyboard)
+        camera.setFlying(!camera.isFlying());
     if (action == GLFW_PRESS && key == GLFW_KEY_TAB)
         setCursorFree(window, !cursorFree);
 }

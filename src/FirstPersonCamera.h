@@ -29,6 +29,9 @@ public:
     void processKeyboard(GLFWwindow* window, GLfloat dt);
     void processMouse(GLFWwindow* window, double prevXPos, double prevYPos);
     void setPosition(const glm::vec3& p) { position = p; } // 시작 위치 지정용
+    bool isFlying() const { return flying; }
+    void setFlying(bool on);
+    GLfloat flySpeed = 2.0f;
     glm::mat4 getViewMatrix() const;
     glm::mat4 getProjMatrix() const;
 
@@ -60,6 +63,9 @@ private:
     GLfloat pitch = 0.0f;
     glm::vec3 front = glm::vec3(0.0f, 0.0f, -1.0f);
     GLfloat mouseSensitivity = 0.1f;
+
+    bool flying = false;
+    GLfloat walkY = 1.5f;
 
     void move(glm::vec3 moveDir, GLfloat dt);
     void look();
