@@ -21,6 +21,7 @@ struct GrassParams
 {
 	float planeWidth = 40.0f;
 	float planeDepth = 40.0f;
+	float riverHalfWidth = 0.0f; // |x| < 이 값인 띠에는 풀을 안 심음 (강)
 	int bladeCount = 500000;
 	float bladeBaseWidth = 0.03f;
 	int segments = 6;
@@ -58,6 +59,10 @@ struct GrassInstance
 
 // 풀 전용 셰이더를 위한 조명 전방선언
 struct DirLight;
+
+// 프러스텀 컬링 (main의 동물 애니메이션 컬링도 사용)
+void getPlanes(const glm::mat4& frustumMatrix, glm::vec4 planes[]);
+bool canSeeAABB(const glm::vec4 planes[], glm::vec3 min, glm::vec3 max);
 
 // 바람 최대 강도. 청크 가장자리 계산 때 쓰임
 static const float MAX_WIND_STRENGTH = 0.5f;

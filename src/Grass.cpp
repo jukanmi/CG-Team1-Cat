@@ -16,7 +16,7 @@ static float random(std::mt19937& rng, float left, float right)
 }
 
 // getPlanes(): frustumMatrix = projection * view에 대응하는 평면 6개를 구함
-static void getPlanes(const glm::mat4& frustumMatrix, glm::vec4 planes[])
+void getPlanes(const glm::mat4& frustumMatrix, glm::vec4 planes[])
 {
 	glm::mat4 t = glm::transpose(frustumMatrix);
 	planes[0] = t[3] + t[0];
@@ -28,7 +28,7 @@ static void getPlanes(const glm::mat4& frustumMatrix, glm::vec4 planes[])
 }
 
 // canSeeAABB(): 시야 평면과 청크박스가 겹치는지 검사
-static bool canSeeAABB(const glm::vec4 planes[], glm::vec3 min, glm::vec3 max)
+bool canSeeAABB(const glm::vec4 planes[], glm::vec3 min, glm::vec3 max)
 {
 	for (int i = 0; i < 6; i++)
 	{
@@ -103,6 +103,8 @@ bool Grass::generate(const GrassParams& params)
 			float x = -params.planeWidth / 2.0f + (c + 0.5f) * cellX + random(rng, -cellX / 2.0f, cellX / 2.0f);
 			float z = -params.planeDepth / 2.0f + (r + 0.5f) * cellZ + random(rng, -cellZ / 2.0f, cellZ / 2.0f);
 
+			if (glm::abs(x) < params.riverHalfWidth) continue; // 강 구간은 풀 없음
+
 			// 회전각도 랜덤
 			float theta = random(rng, 0.0f, glm::two_pi<float>());
 
@@ -115,7 +117,7 @@ bool Grass::generate(const GrassParams& params)
 	}
 
 	// 청크번호대로 정렬된 인스턴스 집어넣기
-	float margin = params.maxH * params.maxLean + MAX_WIND_STRENGTH + bladeBaseWidth / 2.0f;
+	float margin = params.maxH * params.maxLean + MAX_WIND_STRENGTH * params.maxH + bladeBaseWidth / 2.0f;
 	for (int i = 0; i < chunkInstances.size(); i++)
 	{
 		int cx = i % chunkCols;
@@ -276,6 +278,5 @@ void Grass::draw(const glm::mat4& view, const glm::mat4& projection, const glm::
 		drawChunks++;
 		drawBlades += drawNum;
 	}
-	//printf("%d %d\n", drawChunks, drawBlades);
 	glBindVertexArray(0);
 }

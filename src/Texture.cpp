@@ -7,6 +7,8 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
+static GLuint uploadTexture(unsigned char* data, int width, int height, int channels);
+
 GLuint loadTexture(const char* filename)
 {
     int width, height, channels;
@@ -15,7 +17,23 @@ GLuint loadTexture(const char* filename)
         std::cerr << "Failed to load " << filename << std::endl;
         return 0;
     }
+    return uploadTexture(data, width, height, channels);
+}
 
+GLuint loadTextureFromMemory(const unsigned char* bytes, int len)
+{
+    int width, height, channels;
+    unsigned char* data = stbi_load_from_memory(bytes, len, &width, &height, &channels, 0);
+    if (!data) {
+        std::cerr << "Failed to load embedded texture" << std::endl;
+        return 0;
+    }
+    return uploadTexture(data, width, height, channels);
+}
+
+// stbi 픽셀 → GL 텍스처 (data는 여기서 해제)
+static GLuint uploadTexture(unsigned char* data, int width, int height, int channels)
+{
     GLenum format = (channels == 1) ? GL_RED : (channels == 4) ? GL_RGBA : GL_RGB;
 
     GLuint tex;
