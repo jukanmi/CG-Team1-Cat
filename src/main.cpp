@@ -200,6 +200,10 @@ int main(int argc, char **argv)
         // 커서 위치 갱신
         glfwGetCursorPos(window, &prevXPos, &prevYPos);
 
+        // 동물 애니메이션 (마리마다 위상을 엇갈려 동시에 움직이지 않게)
+        for (size_t i = 0; i < scene.animals.size(); i++)
+            scene.animals[i].model.animate(curFrame + 1.7f * i);
+
         display();
 
         UI::beginFrame();

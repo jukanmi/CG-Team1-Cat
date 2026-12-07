@@ -35,6 +35,7 @@ public:
 	bvh::BVH animalBVH;          // 동물 단위 트리. 리프 인덱스 = animals 인덱스 (animalBVH.get(i) = &animals[i].model)
 	Model fence;                           // 울타리 모델 (한 번만 로드, 변환만 바꿔 여러 번 그림)
 	std::vector<glm::mat4> fenceTransforms; // 울타리 한 칸(segment)마다의 배치 행렬
+	Model farm;                            // 농장 건물 (배경 소품, 선택 불가)
 	DirLight light;
 	bool wireframe = false;
 	int selected = -1;           // 선택된 동물 인덱스 (-1 = 없음), pick 결과

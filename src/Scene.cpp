@@ -21,14 +21,18 @@ static const float FENCE_AREA = 30.0f;      // 울타리로 두르는 정사각�
 static const float FENCE_HEIGHT = 1.2f;   // 충돌용 벽 높이
 static const float FENCE_WALL_T = 0.2f;   // 충돌용 벽 두께
 
+// 농장: 왼쪽 강둑, 다리 건너편 (동물 줄과 안 겹치게). 정규화 후 가장 긴 변 = FARM_SCALE
+static const float FARM_SCALE = 8.0f;
+static const glm::vec3 FARM_POS = glm::vec3(-9.0f, 0.0f, 10.0f);
+
 // 전시할 동물 목록. 에셋 추가 시 여기에 한 줄씩
 struct AnimalEntry { const char* path; const char* name; const char* info; };
 static const AnimalEntry ANIMAL_LIST[] = {
-	{ "assets/models/Pig.obj", "Pig", "Domestic pig." },
-	{ "assets/models/Cow.obj", "Cow", "Domestic cow." },
-	{ "assets/models/Horse.obj", "Horse", "Domestic horse." },
-	{ "assets/models/Llama.obj", "Llama", "Domestic llama." },
-	{ "assets/models/Sheep.obj", "Sheep", "Domestic sheep." },
+	{ "assets/models/Pig.fbx", "Pig", "Domestic pig." },
+	{ "assets/models/Cow.fbx", "Cow", "Domestic cow." },
+	{ "assets/models/Horse.fbx", "Horse", "Domestic horse." },
+	{ "assets/models/Llama.fbx", "Llama", "Domestic llama." },
+	{ "assets/models/Sheep.fbx", "Sheep", "Domestic sheep." },
 };
 
 bool Scene::init()
@@ -103,6 +107,11 @@ bool Scene::init()
 		}
 	}
 
+	if (farm.load("assets/models/Farm.obj"))
+		farm.transform = glm::translate(glm::mat4(1.0f), FARM_POS)
+			* glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(0, 1, 0)) // 위에서 봤을 때 시계방향 90도
+			* glm::scale(glm::mat4(1.0f), glm::vec3(FARM_SCALE));
+
 	// 배치가 끝난 뒤 트리 구축: add()가 Model마다 삼각형 BVH(로컬, 1번만)를 만들고, build()가 월드 AABB로 상위 트리 구성
 	// 동물마다 빠짐없이 add해야 BVH 인덱스 = animals 인덱스
 	// animals는 여기서 더 push_back하지 않음 (Model 포인터가 무효가 되지 않게)
@@ -130,6 +139,18 @@ bool Scene::init()
 		animalBVH.addTerrain(bvh::AABB(glm::vec3(-fh - t, 0,  fh - t), glm::vec3(fh + t, h,  fh + t)));
 		animalBVH.addTerrain(bvh::AABB(glm::vec3(-fh - t, 0, -fh - t), glm::vec3(-fh + t, h, fh + t)));
 		animalBVH.addTerrain(bvh::AABB(glm::vec3( fh - t, 0, -fh - t), glm::vec3( fh + t, h, fh + t)));
+	}
+
+	// 농장 충돌: 로컬 bbox 8개 꼭짓점을 월드로 변환한 AABB (90도 단위 회전이라 딱 맞음)
+	if (!farm.meshes.empty()) {
+		glm::vec3 lo(FLT_MAX), hi(-FLT_MAX);
+		for (int i = 0; i < 8; i++) {
+			glm::vec3 c((i & 1) ? farm.bboxMax.x : farm.bboxMin.x, (i & 2) ? farm.bboxMax.y : farm.bboxMin.y, (i & 4) ? farm.bboxMax.z : farm.bboxMin.z);
+			glm::vec3 p = glm::vec3(farm.transform * glm::vec4(c, 1.0f));
+			lo = glm::min(lo, p);
+			hi = glm::max(hi, p);
+		}
+		animalBVH.addTerrain(bvh::AABB(lo, hi));
 	}
 
 	std::cout << "Scene: " << animals.size() << " animals, " << fenceTransforms.size() << " fence segments\n";
@@ -165,7 +186,15 @@ void Scene::computeBounds(glm::vec3& casterMin, glm::vec3& casterMax,
 			casterMax = glm::max(casterMax, p);
 		}
 	}
-	if (animals.empty() && fenceTransforms.empty()) {
+	if (!farm.meshes.empty()) {
+		for (int i = 0; i < 8; i++) {
+			glm::vec3 c((i & 1) ? farm.bboxMax.x : farm.bboxMin.x, (i & 2) ? farm.bboxMax.y : farm.bboxMin.y, (i & 4) ? farm.bboxMax.z : farm.bboxMin.z);
+			glm::vec3 p = glm::vec3(farm.transform * glm::vec4(c, 1.0f));
+			casterMin = glm::min(casterMin, p);
+			casterMax = glm::max(casterMax, p);
+		}
+	}
+	if (animals.empty() && fenceTransforms.empty() && farm.meshes.empty()) {
 		casterMin = sceneMin;
 		casterMax = sceneMax;
 	}
@@ -194,6 +223,8 @@ void Scene::draw(const ShaderProgram& shader)
 		fence.transform = xf;
 		fence.draw(shader);
 	}
+
+	farm.draw(shader);
 
 	// 다리: 상판 + 난간 2개
 	bridgeDeck.render(shader);
