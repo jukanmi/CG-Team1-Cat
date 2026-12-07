@@ -152,9 +152,16 @@ static void processMesh(const aiMesh* src, const aiScene* scene, const glm::mat4
 
 	aiString texFile;
 	if (mat->GetTexture(aiTextureType_DIFFUSE, 0, &texFile) == AI_SUCCESS) {
-		std::string file = texFile.C_Str();
-		file = file.substr(file.find_last_of("/\\") + 1);
-		mesh.texture = loadTexture((dir + "/" + file).c_str());
+		// FBX 내장 텍스처 (압축 이미지, mHeight == 0). 비압축 raw 내장은 미지원
+		if (const aiTexture* emb = scene->GetEmbeddedTexture(texFile.C_Str())) {
+			if (emb->mHeight == 0)
+				mesh.texture = loadTextureFromMemory((const unsigned char*)emb->pcData, (int)emb->mWidth);
+		}
+		else {
+			std::string file = texFile.C_Str();
+			file = file.substr(file.find_last_of("/\\") + 1);
+			mesh.texture = loadTexture((dir + "/" + file).c_str());
+		}
 	}
 
 	// 4. 스키닝 데이터 (본이 있을 때만)
