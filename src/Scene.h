@@ -41,7 +41,8 @@ public:
 	std::vector<Model> props;              // 지형·소품 (PROP_LIST). 선택 불가, 충돌은 월드 AABB 하나
 	DirLight light;
 	bool wireframe = false;
-	glm::vec3 skyColor = glm::vec3(0.5f, 0.7f, 0.9f);
+	glm::vec3 skyHorizon = glm::vec3(0.5f, 0.7f, 0.9f);
+	glm::vec3 skyZenith = glm::vec3(0.5f, 0.7f, 0.9f);
 	int selected = -1;           // 선택된 동물 인덱스 (-1 = 없음), pick 결과
 
 	bool init();                            // GL 컨텍스트 이후 호출: 바닥/전시대 생성, 동물 로드·배치

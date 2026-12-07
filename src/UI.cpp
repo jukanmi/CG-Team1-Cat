@@ -78,7 +78,8 @@ static void lightSection(Scene& scene)
 static void skySection(Scene& scene)
 {
     if (!ImGui::CollapsingHeader("하늘", ImGuiTreeNodeFlags_DefaultOpen)) return;
-    ImGui::ColorEdit3("하늘색", &scene.skyColor.x);
+    ImGui::ColorEdit3("지평선 색", &scene.skyHorizon.x);
+    ImGui::ColorEdit3("꼭대기 색", &scene.skyZenith.x);
 }
 
 static void cameraSection(FirstPersonCamera& camera)
