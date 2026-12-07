@@ -45,7 +45,6 @@ public:
     glm::vec3 bboxMax; // the upper right corner of the bounding box
     glm::vec3 objCenter; // center point of the object
 
-    // ponytail: no destructor freeing GL buffers, TriMesh gets copied inside std::vector<TriMesh>
     // (double delete). Buffers live until the context dies; add move-only ownership if meshes get reloaded.
 
     void initGL();

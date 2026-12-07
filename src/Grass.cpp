@@ -16,7 +16,7 @@ static float random(std::mt19937& rng, float left, float right)
 }
 
 // getPlanes(): frustumMatrix = projection * view에 대응하는 평면 6개를 구함
-static void getPlanes(const glm::mat4& frustumMatrix, glm::vec4 planes[])
+void getPlanes(const glm::mat4& frustumMatrix, glm::vec4 planes[])
 {
 	glm::mat4 t = glm::transpose(frustumMatrix);
 	planes[0] = t[3] + t[0];
@@ -28,7 +28,7 @@ static void getPlanes(const glm::mat4& frustumMatrix, glm::vec4 planes[])
 }
 
 // canSeeAABB(): 시야 평면과 청크박스가 겹치는지 검사
-static bool canSeeAABB(const glm::vec4 planes[], glm::vec3 min, glm::vec3 max)
+bool canSeeAABB(const glm::vec4 planes[], glm::vec3 min, glm::vec3 max)
 {
 	for (int i = 0; i < 6; i++)
 	{

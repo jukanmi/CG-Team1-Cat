@@ -201,10 +201,32 @@ int main(int argc, char **argv)
         glfwGetCursorPos(window, &prevXPos, &prevYPos);
 
         // 동물 애니메이션 (마리마다 위상을 엇갈려 동시에 움직이지 않게)
-        for (size_t i = 0; i < scene.animals.size(); i++)
-            scene.animals[i].model.animate(curFrame + 1.7f * i);
-
+        // 화면 밖 동물은 건너뜀.
+        // 시야 안이면 거리에 따라 갱신 주기 1~4프레임 (풀 LOD와 같은 lodNear/lodFar)
+        static unsigned frameIndex = 0;
+        frameIndex++;
+        glm::mat4 camView = camera.getViewMatrix();
+        glm::vec3 camPos = glm::vec3(glm::inverse(camView)[3]);
+        glm::vec4 planes[6];
+        getPlanes(camera.getProjMatrix() * camView, planes);
+        double PT0 = glfwGetTime();
+        for (size_t i = 0; i < scene.animals.size(); i++) {
+            Model& m = scene.animals[i].model;
+            glm::vec3 lo, hi;
+            worldAABB(m, m.transform, lo, hi);
+            if (!canSeeAABB(planes, lo, hi))
+                continue;
+            float d = glm::distance(camPos, glm::clamp(camPos, lo, hi));
+            float t = glm::clamp((d - scene.grass.lodNear) / (scene.grass.lodFar - scene.grass.lodNear), 0.0f, 1.0f);
+            unsigned interval = 1 + (unsigned)(t * 3.0f);
+            if (frameIndex % interval == i % interval) // 마리마다 갱신 프레임 엇갈림
+                m.animate(curFrame + 1.7f * i);
+        }
+        double PT1 = glfwGetTime();
         display();
+        glFinish();
+        double PT2 = glfwGetTime();
+        
 
         UI::beginFrame();
         UI::drawPanels(scene, arcball);

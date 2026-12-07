@@ -6,3 +6,5 @@
 
 // Load an image file into a GL_TEXTURE_2D (REPEAT wrap, mipmapped). Returns 0 on failure.
 GLuint loadTexture(const char* filename);
+// Same, from an encoded image (png/jpg...) already in memory, e.g. a texture embedded in an FBX
+GLuint loadTextureFromMemory(const unsigned char* bytes, int len);
