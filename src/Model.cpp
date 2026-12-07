@@ -67,7 +67,6 @@ static glm::mat4 sampleChannel(const aiNodeAnim* ch, double tick)
 }
 
 // 노드 트리를 돌며 이름 → 전역 변환. anim이 nullptr이면 기본(바인드) 포즈
-// ponytail: 노드마다 채널을 선형 탐색 (채널 ~30개라 충분). 느려지면 이름→채널 맵을 load 때 만들 것
 static void computeGlobals(const aiNode* node, const aiAnimation* anim, double tick,
 	const glm::mat4& parent, std::unordered_map<std::string, glm::mat4>& out)
 {
@@ -309,7 +308,6 @@ void Model::animate(float seconds)
 	std::unordered_map<std::string, glm::mat4> globals;
 	computeGlobals(scene->mRootNode, anim, tick, glm::mat4(1.0f), globals);
 
-	// ponytail: CPU 스키닝 + 매 프레임 VBO 업로드 (동물 5마리 x 정점 ~1.5k라 충분). 많아지면 셰이더 스키닝으로
 	std::vector<glm::vec4> pos;
 	std::vector<glm::vec3> nrm;
 	for (size_t i = 0; i < meshes.size(); i++) {

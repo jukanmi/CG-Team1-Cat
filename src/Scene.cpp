@@ -59,7 +59,7 @@ static const PropEntry PROP_LIST[] = {
 };
 
 // 모델 로컬 bbox 8개 꼭짓점을 xf로 변환해 월드 AABB로 감쌈
-static void worldAABB(const Model& m, const glm::mat4& xf, glm::vec3& lo, glm::vec3& hi)
+void worldAABB(const Model& m, const glm::mat4& xf, glm::vec3& lo, glm::vec3& hi)
 {
 	lo = glm::vec3(FLT_MAX);
 	hi = glm::vec3(-FLT_MAX);
@@ -179,7 +179,6 @@ bool Scene::init()
 		return false;
 
 	// 동물 로드: 실패한 모델은 경고만 하고 건너뜀 (씬 전체는 계속 뜨게)
-	// ponytail: 마리마다 FBX를 새로 로드 (스키닝이 메쉬 VBO를 직접 덮어써서 같은 Model을 공유하면 같이 움직임)
 	// 로딩이 느려지면 종별로 aiScene/스킨 데이터는 공유하고 VBO만 따로 만들 것
 	animals.clear();
 	for (const AnimalPlacement& e : ANIMAL_LIST) {

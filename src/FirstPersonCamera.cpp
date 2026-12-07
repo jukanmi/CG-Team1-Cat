@@ -97,7 +97,6 @@ void FirstPersonCamera::move(glm::vec3 moveDir, GLfloat dt)
     position = position + moveDir * moveSpeed * dt;
 
     // 동물과 닿으면 이번 이동 취소
-    // ponytail: 통째로 되돌리기라 벽 타고 미끄러지기 없음. 필요하면 x/z 축별로 따로 시도
     if (collisionBVH && collisionBVH->collides(playerBox()))
         position = oldPosition;
 }

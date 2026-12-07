@@ -14,6 +14,9 @@
 // - Scene::draw(ShaderProgram&): 조명 uniform 설정 후 모든 오브젝트 렌더
 // - 선택된 동물 인덱스 보관 (pick 결과), 하이라이트 표시
 
+// 모델 로컬 bbox를 xf로 변환한 월드 AABB
+void worldAABB(const Model& m, const glm::mat4& xf, glm::vec3& lo, glm::vec3& hi);
+
 struct DirLight
 {
 	glm::vec3 dir = glm::vec3(-0.5f, -1.0f, -0.3f); // 빛이 향하는 방향 (셰이더에서 normalize)
