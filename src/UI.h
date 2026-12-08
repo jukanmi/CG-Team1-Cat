@@ -11,13 +11,14 @@
 
 #include "ArcballCamera.h"
 #include "Scene.h"
+#include "FirstPersonCamera.h"
 
 namespace UI {
 
 bool init(GLFWwindow* window);
 void shutdown();
 void beginFrame();
-void drawPanels(Scene& scene, ArcballCamera& arcball);
+void drawPanels(Scene& scene, ArcballCamera& arcball, FirstPersonCamera& camera);
 void endFrame();
 bool wantsMouse();
 

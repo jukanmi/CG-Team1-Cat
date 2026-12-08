@@ -43,7 +43,6 @@ void Reflection::end(int vw, int vh) const
 {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, vw, vh);
-    glClearColor(0.5f, 0.7f, 0.9f, 1.0f); // main의 배경색 복원
 }
 
 void Reflection::bind(GLuint unit) const

@@ -34,6 +34,8 @@ ShaderProgram shader;
 ShaderProgram depthShader;
 ShadowMap shadowMap;
 ShaderProgram waterShader;
+ShaderProgram skyShader;
+GLuint skyVAO = 0;
 Reflection reflection;
 Scene scene;
 ArcballCamera arcball; // 선택한 동물 이동/회전 (ImGui에서 호출)
@@ -57,6 +59,9 @@ bool init()
         return false;
     if (!waterShader.initShader("shaders/water.vert", "shaders/water.frag"))
         return false;
+    if (!skyShader.initShader("shaders/sky.vert", "shaders/sky.frag"))
+        return false;
+    glGenVertexArrays(1, &skyVAO);
     if (!shadowMap.init(2048))
         return false;
     if (!scene.init())
@@ -89,6 +94,27 @@ void renderShadowMap()
     shadowMap.endPass(SCR_WIDTH, SCR_HEIGHT);
 }
 
+void drawSky(const glm::mat4& viewMat)
+{
+    glm::mat4 viewRot = glm::mat4(glm::mat3(viewMat));
+    skyShader.use();
+    skyShader.setMat4("invViewProj", glm::inverse(camera.getProjMatrix() * viewRot));
+    skyShader.setVec3("lightDir", scene.light.dir);
+    skyShader.setVec3("lightColor", scene.light.color);
+    skyShader.setFloat("lightIntensity", scene.light.intensity);
+    skyShader.setInt("lightOn", scene.light.on);
+    skyShader.setVec3("horizonColor", scene.skyHorizon);
+    skyShader.setVec3("zenithColor", scene.skyZenith);
+
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glBindVertexArray(skyVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(0);
+    glDepthMask(GL_TRUE);
+    glEnable(GL_DEPTH_TEST);
+}
+
 void display()
 {
     glm::mat4 view = camera.getViewMatrix();
@@ -117,6 +143,8 @@ void display()
         shader.setVec3("viewPos", glm::vec3(glm::inverse(view)[3]));
     }
 
+    drawSky(view);
+    shader.use();
     if (scene.wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     scene.draw(shader);
 
@@ -229,7 +257,7 @@ int main(int argc, char **argv)
         
 
         UI::beginFrame();
-        UI::drawPanels(scene, arcball);
+        UI::drawPanels(scene, arcball, camera);
         UI::endFrame();
 
         glfwSwapBuffers(window);
@@ -265,6 +293,8 @@ void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, in
         if (cursorFree) setCursorFree(window, false); // 선택 해제 + 1인칭 복귀
         else glfwSetWindowShouldClose(window, true);
     }
+    if (action == GLFW_PRESS && key == GLFW_KEY_F && !ImGui::GetIO().WantCaptureKeyboard)
+        camera.setFlying(!camera.isFlying());
     if (action == GLFW_PRESS && key == GLFW_KEY_TAB)
         setCursorFree(window, !cursorFree);
 }
