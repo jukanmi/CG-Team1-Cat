@@ -148,7 +148,7 @@ void drawPanels(Scene& scene, ArcballCamera& arcball, FirstPersonCamera& camera)
     ImGui::Begin("Museum");
     lightSection(scene);
     skySection(scene);
-    cameraSection(camera);
+    //cameraSection(camera);
     renderSection(scene);
     animalSection(scene, arcball);
     grassSection(scene);

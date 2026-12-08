@@ -293,8 +293,8 @@ void keyboard_callback(GLFWwindow *window, int key, int scancode, int action, in
         if (cursorFree) setCursorFree(window, false); // 선택 해제 + 1인칭 복귀
         else glfwSetWindowShouldClose(window, true);
     }
-    if (action == GLFW_PRESS && key == GLFW_KEY_F && !ImGui::GetIO().WantCaptureKeyboard)
-        camera.setFlying(!camera.isFlying());
+    //if (action == GLFW_PRESS && key == GLFW_KEY_F && !ImGui::GetIO().WantCaptureKeyboard)
+        //camera.setFlying(!camera.isFlying());
     if (action == GLFW_PRESS && key == GLFW_KEY_TAB)
         setCursorFree(window, !cursorFree);
 }
